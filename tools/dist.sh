@@ -96,8 +96,8 @@ fi
 echo "sha256 $(sha256sum "$binary" | cut -d' ' -f1)"
 echo "symbols kept privately in $symbols"
 echo "$names symbols, $leaks strings with $home"
-if [[ $OSTYPE != msys && $OSTYPE != cygwin && -f $root/tools/licenses.sh ]] && ! bash "$root/tools/licenses.sh" 2>/dev/null | cmp -s - "$root/site/third-party-licenses.html"; then
-  echo "site/third-party-licenses.html is out of date, so run tools/licenses.sh > site/third-party-licenses.html and commit it" >&2
+if [[ $OSTYPE != msys && $OSTYPE != cygwin && -f $root/tools/licenses.sh ]] && ! bash "$root/tools/licenses.sh" 2>/dev/null | cmp -s - "$root/licenses.json"; then
+  echo "licenses.json is out of date, so run tools/licenses.sh > licenses.json, commit it, and run the website's tools/licenses.py" >&2
   exit 1
 fi
 if (( leaks > 0 || names > 0 )); then
