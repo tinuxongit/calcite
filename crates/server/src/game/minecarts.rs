@@ -1,14 +1,10 @@
-use calcite_data::entity_type_id;
-
 use super::Game;
-use super::entities::minecart::{self, Cart, Change, cart_shove};
+use super::entities::Entity;
+use super::entities::minecart::{self, boards_on_contact, cart_of, cart_shove, change_delta};
 use super::entities::pushing::{Pushee, shove};
-use super::entities::{Entity, can_add_passenger, can_ride};
 
 const SEARCH_GROWTH: f32 = 0.2;
 const PICKUP_SPEED: f64 = 0.01;
-const PLAYER: &str = "minecraft:player";
-const IRON_GOLEM: &str = "minecraft:iron_golem";
 
 impl Game {
     pub(in crate::game) fn cart_rider(&self, level: usize, entity: &Entity) -> Option<[f64; 3]> {
@@ -17,7 +13,14 @@ impl Game {
         Some(self.player(connection)?.move_intent())
     }
 
+    pub(super) fn cart_contact_players(&self, level: usize, entity: &Entity) -> Option<Vec<Pushee>> {
+        (self.experimental_carts() && minecart::state(entity).is_some()).then(|| self.player_pushees(level))
+    }
+
     pub(super) fn push_from_cart(&mut self, level: usize, id: i32, players: &[Pushee]) {
+        if self.experimental_carts() {
+            return;
+        }
         let Some((rideable, delta, area)) = self.entities[level].get(id).filter(|entity| !entity.removed).and_then(|entity| {
             let cart = minecart::state(entity)?;
             let grown = f64::from(SEARCH_GROWTH);
@@ -53,20 +56,10 @@ impl Game {
         };
         for other in found {
             let carried = self.entities[level].get(id).is_some_and(|cart| !cart.passengers.is_empty());
-            if !carried && !other.passenger && picks_up(&other) {
-                self.board_cart(level, id, other.id);
+            if !carried && !other.passenger && boards_on_contact(other.kind) {
+                self.start_riding_entity(level, other.id, id);
             } else {
                 self.cart_pushes(level, id, &other, players);
-            }
-        }
-    }
-
-    fn board_cart(&mut self, level: usize, id: i32, rider: i32) {
-        let cooled = self.entities[level].get(rider).is_some_and(can_ride);
-        if cooled && self.entities[level].get(id).map(can_add_passenger) == Some(true) {
-            self.entities[level].start_riding(rider, id);
-            if let Some(uuid) = self.entities[level].get(rider).map(|entity| entity.uuid) {
-                self.post_riding_event(level, uuid, true, id);
             }
         }
     }
@@ -100,11 +93,15 @@ impl Game {
             return;
         }
         let (by_cart, pushed_cart) = (cart_of(by), cart_of(pushed));
-        let Some([on_target, on_pusher]) = cart_shove(&pushed_cart, by.body.position, Some(&by_cart)) else {
+        let Some([on_target, on_pusher]) = cart_shove(&pushed_cart, by.body.position, Some(&by_cart), false) else {
             return;
         };
-        self.change_delta(level, target, on_target);
-        self.change_delta(level, pusher, on_pusher);
+        if let Some(entity) = self.entities[level].get_mut(target) {
+            change_delta(entity, on_target);
+        }
+        if let Some(entity) = self.entities[level].get_mut(pusher) {
+            change_delta(entity, on_pusher);
+        }
     }
 
     pub(super) fn finish_cart_tick(&mut self, level: usize, id: i32) {
@@ -127,20 +124,4 @@ impl Game {
         self.hopper_cart_consume(level, id);
         self.tick_cart_spawner(level, id);
     }
-
-    fn change_delta(&mut self, level: usize, id: i32, change: Option<Change>) {
-        if let (Some(change), Some(entity)) = (change, self.entities[level].get_mut(id)) {
-            entity.body.delta = change.apply(entity.body.delta);
-            entity.body.needs_sync |= change.add.is_some();
-        }
-    }
-}
-
-fn cart_of(entity: &Entity) -> Cart {
-    Cart { position: entity.body.position, delta: entity.body.delta, y_rot: entity.body.rotation[0], furnace: minecart::state(entity).is_some_and(|cart| cart.furnace()) }
-}
-
-fn picks_up(other: &Pushee) -> bool {
-    let is = |name: &str| entity_type_id(name) == Some(other.kind);
-    !is(PLAYER) && !is(IRON_GOLEM) && !minecart::is_minecart(other.kind)
 }

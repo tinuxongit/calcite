@@ -29,11 +29,11 @@ pub fn simulated_on_both_sides(entity: &Entity) -> bool {
     }
 }
 
-fn piston_physique(entity: &Entity) -> Physique {
+fn piston_physique(entity: &Entity, rails: [Option<[i32; 3]>; 2]) -> Physique {
     match &entity.behavior {
         Behavior::Mob(_) => mob::physique(entity),
         Behavior::Boat(_) => boat::physique(entity),
-        Behavior::Minecart(_) => minecart::physique(entity),
+        Behavior::Minecart(_) => minecart::physique(entity, rails),
         Behavior::Item(_) => item::physique(entity),
         Behavior::Orb(_) => orb::physique(entity),
         Behavior::Falling(_) => falling::physique(entity),
@@ -45,19 +45,33 @@ fn piston_physique(entity: &Entity) -> Physique {
     }
 }
 
-pub fn move_by_piston(entity: &mut Entity, (world, level): (&World, usize), vector: [f64; 3], entity_drops: bool) -> Vec<Effect> {
+pub fn move_by_piston(entity: &mut Entity, (world, level): (&World, usize), vector: [f64; 3], entity_drops: bool, carts: Option<&mut minecart::Contacts>) -> Vec<Effect> {
     if let Some(effects) = attached_push(entity, vector, entity_drops) {
         return effects;
     }
     let mut effects = Vec::new();
     let from = entity.body.position;
     let old_position = entity.old_position.unwrap_or(from);
-    let place = Place { world, level, size: entity.size() };
-    let physique = piston_physique(entity);
-    entity.body.move_by_piston(&place, &physique, vector, world.levels[level].game_time());
+    let cart = matches!(entity.behavior, Behavior::Minecart(_));
+    let experimental = carts.is_some();
+    let step = |entity: &mut Entity, vector: [f64; 3]| {
+        let place = Place { world, level, size: entity.size() };
+        let physique = piston_physique(entity, minecart::ignored_by_rails(entity, &world.levels[level], experimental));
+        entity.body.move_by_piston(&place, &physique, vector, world.levels[level].game_time());
+    };
+    step(entity, vector);
     super::mob::settle_shulker(entity);
-    if matches!(entity.behavior, Behavior::Minecart(_)) {
-        entity.apply_point_block_effects(world, level, &mut effects);
+    match carts.filter(|_| cart) {
+        Some(contacts) => {
+            if minecart::push_and_pickup(entity, contacts, (world, level), &mut effects) {
+                step(entity, rest_of(from, vector, entity.body.position));
+            }
+            if let Some(state) = minecart::state_mut(entity) {
+                state.on_rails = false;
+            }
+        }
+        None if cart => entity.apply_point_block_effects(world, level, &mut effects),
+        None => {}
     }
     if matches!(entity.behavior, Behavior::Arrow(_)) {
         arrow::fall_if_loose(entity, &world.levels[level]);
@@ -69,11 +83,25 @@ pub fn move_by_piston(entity: &mut Entity, (world, level): (&World, usize), vect
     effects
 }
 
-pub fn move_by_shulker(entity: &mut Entity, (world, level): (&World, usize), vector: [f64; 3]) -> Vec<Effect> {
+pub fn move_by_shulker(entity: &mut Entity, (world, level): (&World, usize), vector: [f64; 3], carts: Option<&mut minecart::Contacts>) -> Vec<Effect> {
     let mut effects = Vec::new();
-    let place = Place { world, level, size: entity.size() };
-    let physique = piston_physique(entity);
-    entity.body.move_by_shulker(&place, &physique, vector);
+    let from = entity.body.position;
+    let experimental = carts.is_some();
+    let step = |entity: &mut Entity, vector: [f64; 3]| {
+        let place = Place { world, level, size: entity.size() };
+        let physique = piston_physique(entity, minecart::ignored_by_rails(entity, &world.levels[level], experimental));
+        entity.body.move_by_shulker(&place, &physique, vector);
+    };
+    step(entity, vector);
+    if let Some(contacts) = carts.filter(|_| matches!(entity.behavior, Behavior::Minecart(_)))
+        && minecart::push_and_pickup(entity, contacts, (world, level), &mut effects)
+    {
+        step(entity, rest_of(from, vector, entity.body.position));
+    }
     effects.extend(motion_effects(entity));
     effects
+}
+
+fn rest_of(from: [f64; 3], vector: [f64; 3], position: [f64; 3]) -> [f64; 3] {
+    [0, 1, 2].map(|axis| from[axis] + vector[axis] - position[axis])
 }

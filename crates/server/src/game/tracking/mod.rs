@@ -430,7 +430,7 @@ impl Game {
             let tick_count = tracked.synced.tick_count();
             self.tick_framed_map(level, entity, tick_count);
         }
-        let minecart_steps = self.packs.features.intersects(crate::game::entities::minecart::experiment());
+        let minecart_steps = self.experimental_carts();
         let Game {
             sights,
             peers,

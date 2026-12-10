@@ -3,7 +3,7 @@ use calcite_items::ItemStack;
 use calcite_protocol::play::UseItemOnRequest;
 
 use super::Game;
-use super::entities::{Behavior, Entity, create_entity};
+use super::entities::{Behavior, Entity, create_entity, minecart};
 use super::spawn_eggs::egg_type;
 use super::play::EntityPlan;
 use crate::messages::ConnectionId;
@@ -37,11 +37,17 @@ impl Game {
         let rise = if shape_of(state).is_slope() { SLOPE_RISE } else { 0.0 };
         let position = [f64::from(pos[0]) + 0.5, f64::from(pos[1]) + RAIL_HEIGHT + rise, f64::from(pos[2]) + 0.5];
         let by_operator = self.shared.players.is_op(player.profile.id);
-        let candidate = self.minecart_at(&held, position, by_operator);
-        EntityPlan { on_walls_only: false, candidate, placed: None, hatched_at: None }
+        let candidate = self.minecart_at(level, &held, position, by_operator);
+        let blocked = self.experimental_carts() && candidate.as_ref().is_some_and(|cart| self.holds_minecart(level, &cart.bounding_box()));
+        EntityPlan { on_walls_only: false, candidate, placed: None, hatched_at: None, blocked }
     }
 
-    fn minecart_at(&self, stack: &ItemStack, position: [f64; 3], by_operator: bool) -> Option<Entity> {
+    fn holds_minecart(&self, level: usize, area: &crate::physics::Aabb) -> bool {
+        let store = &self.entities[level];
+        store.search(area).into_iter().any(|id| store.get(id).is_some_and(|entity| matches!(entity.behavior, Behavior::Minecart(_)) && entity.bounding_box().intersects(area)))
+    }
+
+    fn minecart_at(&self, level: usize, stack: &ItemStack, position: [f64; 3], by_operator: bool) -> Option<Entity> {
         let kind = egg_type(stack)?;
         let mut cart = create_entity(kind, 0).filter(|cart| matches!(cart.behavior, Behavior::Minecart(_)))?;
         cart.body.position = position;
@@ -49,6 +55,9 @@ impl Game {
             cart.apply_operator_stack_config(stack);
         } else {
             cart.apply_stack_config(stack);
+        }
+        if self.experimental_carts() {
+            minecart::snap_to_rails(&mut cart, &self.shared.world.levels[level]);
         }
         Some(cart)
     }
@@ -76,7 +85,7 @@ impl Game {
         let step = source.facing.offset().map(f64::from);
         let center = source.pos.map(|axis| f64::from(axis) + 0.5);
         let position = [center[0] + step[0] * DISPENSER_REACH, center[1].floor() + step[1] + lift, center[2] + step[2] * DISPENSER_REACH];
-        let Some(mut cart) = self.minecart_at(stack, position, false) else {
+        let Some(mut cart) = self.minecart_at(level, stack, position, false) else {
             return Outcome::Failure;
         };
         cart.id = self.shared.next_entity_id();

@@ -11,6 +11,7 @@ pub struct Collider {
     pub player: bool,
     pub descending: bool,
     pub held_item: Option<u32>,
+    pub ignored: [Option<[i32; 3]>; 2],
 }
 
 impl Collider {
@@ -24,7 +25,7 @@ impl Collider {
             liquid_shape: if self.stands_on_lava { strider_liquid_shape() } else { VoxelShape::empty() },
             player: self.player,
         };
-        CollisionContext::of(entity, self.descending, bottom, self.held_item)
+        CollisionContext::of(entity, self.descending, bottom, self.held_item).ignoring(self.ignored)
     }
 }
 

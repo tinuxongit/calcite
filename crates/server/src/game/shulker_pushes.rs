@@ -1,5 +1,6 @@
 use super::{Game, Listener};
 use crate::messages::ConnectionId;
+use super::entities::minecart::Contacts;
 use super::entities::{Member, ignores_pistons, move_entity_by_shulker};
 use crate::world::containers::ShulkerPush;
 
@@ -54,7 +55,10 @@ impl Game {
             return;
         };
         entity.body.colliders = colliders;
-        let effects = move_entity_by_shulker(&mut entity, (&self.shared.world, level), vector);
+        let players = self.cart_contact_players(level, &entity);
+        let Game { entities, shared, scoreboard, .. } = self;
+        let mut contacts = players.as_deref().map(|players| Contacts { store: &mut entities[level], players, board: scoreboard });
+        let effects = move_entity_by_shulker(&mut entity, (&shared.world, level), vector, contacts.as_mut());
         let position = entity.body.position;
         self.entities[level].restore(entity);
         self.apply_tracking_changes(level);

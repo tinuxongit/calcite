@@ -415,6 +415,10 @@ impl Body {
         distance < range * range
     }
 
+    pub fn vertical_collision(&self) -> bool {
+        self.vertical_collision
+    }
+
     pub fn horizontal_collision(&self) -> bool {
         self.horizontal_collision
     }

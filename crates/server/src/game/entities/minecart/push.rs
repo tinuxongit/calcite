@@ -60,12 +60,12 @@ pub fn pushes_on_cart(target: [f64; 3], pusher: [f64; 3]) -> Option<[f64; 2]> {
     Some([xa * HALF, za * HALF])
 }
 
-pub fn cart_shove(target: &Cart, pusher: [f64; 3], pusher_cart: Option<&Cart>) -> Option<[Option<Change>; 2]> {
+pub fn cart_shove(target: &Cart, pusher: [f64; 3], pusher_cart: Option<&Cart>, experimental: bool) -> Option<[Option<Change>; 2]> {
     let [xa, za] = pushes_on_cart(target.position, pusher)?;
     let Some(other) = pusher_cart else {
         return Some([Some(Change::added([-xa, 0.0, -za])), Some(Change::added([xa / PUSHER_SHARE, 0.0, za / PUSHER_SHARE]))]);
     };
-    if !aligned(target, other) {
+    if !experimental && !aligned(target, other) {
         return Some([None, None]);
     }
     let (movement, theirs) = (target.delta, other.delta);

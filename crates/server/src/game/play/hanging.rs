@@ -14,6 +14,7 @@ pub struct EntityPlan {
     pub candidate: Option<Entity>,
     pub placed: Option<Entity>,
     pub hatched_at: Option<([i32; 3], ItemStack)>,
+    pub blocked: bool,
 }
 
 impl PlayListener {
@@ -39,6 +40,9 @@ impl PlayListener {
             return Used::Fail;
         };
         entity.id = shared.next_entity_id();
+        if plan.blocked {
+            return Used::Fail;
+        }
         plan.placed = Some(entity);
         stack.count -= 1;
         Used::Success { to_self: false }

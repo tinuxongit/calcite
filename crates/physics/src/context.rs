@@ -102,6 +102,13 @@ impl CollisionContext {
         self
     }
 
+    pub fn ignoring(mut self, ignored: [Option<[i32; 3]>; 2]) -> CollisionContext {
+        if let CollisionContext::Entity(context) = &mut self {
+            context.ignored = ignored;
+        }
+        self
+    }
+
     pub fn with_fluid_collisions(mut self) -> CollisionContext {
         match &mut self {
             CollisionContext::Empty { fluids } => *fluids = true,

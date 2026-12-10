@@ -48,6 +48,11 @@ impl Iteration {
     }
 }
 
+pub fn snap_to_rails(entity: &mut Entity, level: &Level) {
+    let pos = rail_below(level, entity.body.position);
+    adjust_to_rails(entity, pos, level.block(pos), true);
+}
+
 pub fn rail_below(level: &Level, [x, y, z]: Vec3) -> [i32; 3] {
     let (xt, zt) = (mth::floor(x), mth::floor(z));
     let probe = mth::floor(y - RAIL_PROBE - f64::from(EPSILON));
@@ -249,7 +254,7 @@ fn step_along_track(entity: &mut Entity, around: &CartAround, (pos, shape): ([i3
         entity.body.delta = [0.0; 3];
         return 0.0;
     };
-    move_cart(entity, around, sub(target, old), false, effects);
+    move_cart(entity, around, sub(target, old), effects);
     if in_hill {
         let new_rail = around.world.levels[around.level].block(target.map(mth::floor));
         let new_shape = is_rail(new_rail).then(|| RailShape::of(new_rail));

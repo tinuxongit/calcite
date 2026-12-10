@@ -27,6 +27,10 @@ struct Ticked {
 }
 
 impl Game {
+    pub(in crate::game) fn experimental_carts(&self) -> bool {
+        self.packs.features.intersects(super::minecart::experiment())
+    }
+
     pub(in crate::game) fn tick_entities(&mut self, level: usize, runs: bool) {
         let peaceful = self.shared.difficulty() == PEACEFUL;
         self.entities[level].prune_departed();
@@ -169,7 +173,7 @@ impl Game {
         let rider = self.cart_rider(level, &entity);
         let marks = if matches!(entity.behavior, Behavior::Projectile(_) | Behavior::Arrow(_) | Behavior::Hook(_)) { self.player_marks(level) } else { Vec::new() };
         let shooter = self.arrow_shooter(&entity);
-        let experimental_carts = self.packs.features.intersects(super::minecart::experiment());
+        let experimental_carts = self.experimental_carts();
         let Game { entities, shared, scoreboard, .. } = self;
         let around = Around { onlookers, marks: &marks, shooter: shooter.as_ref(), board: scoreboard, rider, experimental_carts };
         let ticked = tick_entity(&mut entity, &mut entities[level], &mut shared.world, level, &around, entity_drops);
@@ -452,7 +456,8 @@ fn tick_entity(
         Behavior::Minecart(_) => {
             let tnt_explodes = world.rules.boolean(TNT_EXPLODES);
             let max_minecart_speed = world.rules.int(calcite_data::game_rule_ids::MAX_MINECART_SPEED);
-            let cart = super::minecart::CartAround { world, level, rider: around.rider, tnt_explodes, experimental: around.experimental_carts, max_minecart_speed };
+            let contacts = std::cell::RefCell::new(super::minecart::Contacts { store, players: &around.onlookers.pushees, board: around.board });
+            let cart = super::minecart::CartAround { world, level, rider: around.rider, tnt_explodes, experimental: around.experimental_carts, max_minecart_speed, contacts: &contacts };
             paused = super::minecart::tick(entity, &cart, &mut effects).map(Paused::Cart);
         }
     }

@@ -103,6 +103,7 @@ mod forced_support;
 mod jump_scores;
 mod fall_locations;
 mod steered_falls;
+mod new_minecarts;
 mod impulse_resets;
 mod submerged_digs;
 mod puffer_stings;
@@ -209,6 +210,7 @@ mod brushing;
 mod experience;
 mod explosions;
 mod blast_drops;
+mod redstone_experiments;
 mod fluids;
 mod frames;
 mod furnishings;
@@ -2046,6 +2048,15 @@ const GROUPS: &[Group] = &[
         run: |pair| {
             let (vanilla, ours) = pair.addresses();
             fall_locations::compare(vanilla, ours)
+        },
+    },
+    Group {
+        name: "new_minecarts",
+        mode: Mode::Offline,
+        whitelisted: &[players::OPERATOR],
+        run: |pair| {
+            let (vanilla, ours) = pair.addresses();
+            new_minecarts::compare(vanilla, ours)
         },
     },
     Group {
@@ -4232,6 +4243,15 @@ const GROUPS: &[Group] = &[
         run: |pair| {
             let (vanilla, ours) = pair.addresses();
             circuits::compare(vanilla, ours)
+        },
+    },
+    Group {
+        name: redstone_experiments::GROUP,
+        mode: Mode::Offline,
+        whitelisted: &[],
+        run: |pair| {
+            let (vanilla, ours) = pair.addresses();
+            redstone_experiments::compare(vanilla, ours)
         },
     },
     Group {

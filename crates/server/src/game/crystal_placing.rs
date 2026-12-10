@@ -43,7 +43,7 @@ impl Game {
         };
         crystal.body.position = [x + 0.5, y, z + 0.5];
         hide_crystal_bottom(&mut crystal);
-        EntityPlan { on_walls_only: false, candidate: Some(crystal), placed: None, hatched_at: None }
+        EntityPlan { on_walls_only: false, candidate: Some(crystal), placed: None, hatched_at: None, blocked: false }
     }
 
     pub(super) fn set_crystal(&mut self, level: usize, placer: ConnectionId, crystal: Entity) {

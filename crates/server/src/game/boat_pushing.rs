@@ -25,7 +25,7 @@ impl Game {
                 continue;
             }
             if self.boards(level, id, &other) {
-                self.mob_start_riding(level, other.id, id);
+                self.start_riding_entity(level, other.id, id);
             } else {
                 self.push_against_boat(level, id, &other, players);
             }

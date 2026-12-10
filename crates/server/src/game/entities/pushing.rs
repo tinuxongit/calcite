@@ -279,7 +279,7 @@ fn shove_cart(target: &Pushee, pusher: &Pushee) -> [Option<[f64; 3]>; 2] {
     if pusher.receiver == Receiver::Minecart || target.no_physics || pusher.no_physics || pusher.root == target.id {
         return [None, None];
     }
-    let Some([on_target, on_pusher]) = super::minecart::cart_shove(&super::minecart::Cart::at(target.position), pusher.position, None) else {
+    let Some([on_target, on_pusher]) = super::minecart::cart_shove(&super::minecart::Cart::at(target.position), pusher.position, None, false) else {
         return [None, None];
     };
     [on_target.and_then(|change| change.add), on_pusher.and_then(|change| change.add)]

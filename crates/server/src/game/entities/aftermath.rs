@@ -215,7 +215,8 @@ impl Game {
                         self.anger_nearby_piglins(connection, true);
                     }
                 }
-                Effect::Board(vehicle) => self.mob_start_riding(level, id, vehicle),
+                Effect::Board(vehicle) => self.start_riding_entity(level, id, vehicle),
+                Effect::Carried(rider, at) => self.started_riding(level, rider, id, at),
                 Effect::Outgrew => self.outgrow_boat(level, id),
                 Effect::Alight => {
                     if let Some(vehicle) = self.entities[level].get(id).and_then(|entity| entity.vehicle) {

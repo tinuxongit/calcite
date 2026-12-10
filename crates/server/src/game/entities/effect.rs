@@ -78,6 +78,7 @@ pub enum Effect {
     ToPlayerPassengers(Vec<u8>),
     Ride(u128),
     Board(i32),
+    Carried(i32, [f64; 3]),
     BrainHurtBy(i32, i32),
     BlockedRavager(i32),
     PiglinLeftover(Option<Box<calcite_items::ItemStack>>),

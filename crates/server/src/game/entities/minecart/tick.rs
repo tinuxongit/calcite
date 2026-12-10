@@ -1,3 +1,5 @@
+use std::cell::RefCell;
+
 use calcite_math::JavaFloat;
 use calcite_data::game_rule_ids::TNT_EXPLODES;
 use calcite_data::damage_type_ids::LAVA;
@@ -6,7 +8,7 @@ use calcite_random::RandomSource;
 
 use super::kinds::{activate, burn_fuel, fall_blast, tick_fuse};
 use super::track::{Rider, Track, align, boost, exit_height, rail_or_below, rail_position, slope_speed, turn_at_border};
-use super::{CartKind, gravity, physique, state, state_mut};
+use super::{CartKind, Contacts, gravity, physique, push_and_pickup, state, state_mut};
 use crate::game::entities::entity::Entity;
 use crate::game::entities::tick::Effect;
 use crate::game::entities::vehicle;
@@ -61,6 +63,7 @@ pub struct CartAround<'a> {
     pub tnt_explodes: bool,
     pub experimental: bool,
     pub max_minecart_speed: i32,
+    pub contacts: &'a RefCell<Contacts<'a>>,
 }
 
 pub struct Resume {
@@ -137,7 +140,7 @@ fn move_along_track(entity: &mut Entity, around: &CartAround, pos: [i32; 3], eff
     let aligned = align(&track, position, entity.body.delta, max_speed(entity));
     entity.body.delta = aligned.delta;
     entity.body.set_position(aligned.start);
-    move_cart(entity, around, aligned.step, true, effects);
+    move_cart(entity, around, aligned.step, effects);
     let [x, y, z] = entity.body.position;
     let rise = exit_height(pos, aligned.exits, entity.body.position);
     if rise != 0 {
@@ -162,27 +165,39 @@ pub(super) fn come_off_track(entity: &mut Entity, around: &CartAround, max: f64,
         entity.body.delta = entity.body.delta.map(|axis| axis * GROUND_SCALE);
     }
     let delta = entity.body.delta;
-    move_cart(entity, around, delta, !around.experimental, effects);
+    move_cart(entity, around, delta, effects);
     if !entity.body.on_ground {
         entity.body.delta = entity.body.delta.map(|axis| axis * f64::from(AIR_DRAG));
     }
 }
 
-pub(super) fn move_cart(entity: &mut Entity, around: &CartAround, delta: [f64; 3], legacy: bool, effects: &mut Vec<Effect>) {
+pub(super) fn move_cart(entity: &mut Entity, around: &CartAround, delta: [f64; 3], effects: &mut Vec<Effect>) {
+    let old_position = entity.body.position;
+    move_once(entity, around, delta);
+    if around.experimental {
+        let to = [0, 1, 2].map(|axis| old_position[axis] + delta[axis]);
+        if push_and_pickup(entity, &mut around.contacts.borrow_mut(), (around.world, around.level), effects) {
+            let rest = [0, 1, 2].map(|axis| to[axis] - entity.body.position[axis]);
+            move_once(entity, around, rest);
+        }
+        return;
+    }
+    entity.apply_point_block_effects(around.world, around.level, effects);
+    let place = Place { world: around.world, level: around.level, size: entity.size() };
+    let pos = entity.body.landing_pos(&place);
+    let multiplier = entity.wetness.contact.fall_distance_multiplier();
+    let movement_y = entity.body.position[1] - old_position[1];
+    if let Some(landing) = entity.body.accumulate_fall(movement_y, multiplier, pos) {
+        land(entity, (around.world, around.level), around.tnt_explodes, &landing, effects);
+    }
+}
+
+fn move_once(entity: &mut Entity, around: &CartAround, delta: [f64; 3]) {
     let place = Place { world: around.world, level: around.level, size: entity.size() };
     let jump_threshold = entity.fluid_jump_threshold();
-    let physique = physique(entity).immersed(entity.wetness.immersion(jump_threshold), Default::default());
-    let old_y = entity.body.position[1];
+    let rails = super::ignored_by_rails(entity, &around.world.levels[around.level], around.experimental);
+    let physique = physique(entity, rails).immersed(entity.wetness.immersion(jump_threshold), Default::default());
     entity.body.move_by(&place, &physique, delta);
-    if legacy {
-        entity.apply_point_block_effects(around.world, around.level, effects);
-        let pos = entity.body.landing_pos(&place);
-        let multiplier = entity.wetness.contact.fall_distance_multiplier();
-        let movement_y = entity.body.position[1] - old_y;
-        if let Some(landing) = entity.body.accumulate_fall(movement_y, multiplier, pos) {
-            land(entity, (around.world, around.level), around.tnt_explodes, &landing, effects);
-        }
-    }
 }
 
 pub fn land(entity: &mut Entity, (world, level): (&World, usize), tnt_explodes: bool, landing: &Landing, effects: &mut Vec<Effect>) {

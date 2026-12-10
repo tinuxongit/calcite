@@ -64,6 +64,7 @@ fn uses(session: &mut Session) {
     activating(session);
     riding(session);
     pushing(session);
+    unleashing(session);
     containers(session);
     sucking(session);
     fueling(session);
@@ -173,6 +174,24 @@ fn pushing(session: &mut Session) {
     for tag in ["rammer", "rammed", "passenger", "engine"] {
         run(session, &format!("kill @e[tag={tag}]"));
     }
+}
+
+fn unleashing(session: &mut Session) {
+    run(session, "fill 0 -60 -6 8 -60 -6 minecraft:rail[shape=east_west]");
+    run(session, "setblock 4 -60 -8 minecraft:oak_fence");
+    run(session, r#"summon minecraft:pig 4.5 -60 -4.4 {NoAI:1b,Silent:1b,UUID:[I;7,7,7,8],Tags:["leashed"],DeathLootTable:"minecraft:empty",leash:[I;4,-60,-8]}"#);
+    run(session, r#"summon minecraft:minecart 0.5 -60 -5.5 {Tags:["picker"],Motion:[0.4d,0d,0d]}"#);
+    for _ in 0..12 {
+        step_ticks(session, 1);
+        run(session, r#"tellraw @s [{"nbt":"Pos","entity":"@e[tag=picker,limit=1]"},{"nbt":"Motion","entity":"@e[tag=picker,limit=1]"},{"nbt":"Pos","entity":"@e[tag=leashed,limit=1]"}]"#);
+    }
+    run(session, r#"execute as @e[tag=leashed] on vehicle run tellraw @a {"text":"aboard"}"#);
+    run(session, r#"tellraw @s {"nbt":"leash","entity":"@e[tag=leashed,limit=1]"}"#);
+    run(session, r#"tellraw @s {"nbt":"Item","entity":"@e[type=item,limit=1]"}"#);
+    for tag in ["picker", "leashed"] {
+        run(session, &format!("kill @e[tag={tag}]"));
+    }
+    run(session, "kill @e[type=leash_knot]");
 }
 
 fn container_click(session: &mut Session, label: &str, slot: i16) {

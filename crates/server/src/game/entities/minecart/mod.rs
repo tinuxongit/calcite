@@ -1,4 +1,5 @@
 mod command;
+mod contacts;
 mod dismount;
 mod kinds;
 mod new_rails;
@@ -14,11 +15,13 @@ use calcite_data::{BlockState, data_serializers, entity_is};
 use calcite_nbt::Tag;
 use calcite_protocol::play::EntityValue;
 
+pub use contacts::{Contacts, boards_on_contact, cart_of, change_delta, push_and_pickup};
 pub use command::{CartCommand, edit as edit_command, finish as finish_command};
 pub use dismount::dismount_location;
 pub use kinds::{Fuse, add_fuel, fuse_on_destroy, ignite_by_arrow, ignites_tnt};
-pub use push::{Cart, Change, cart_shove};
+pub use push::{Cart, cart_shove};
 pub use new_rails::MinecartStep;
+pub use new_track::snap_to_rails;
 pub use tick::{CartAround, Resume, finish_tick, land, resume, tick};
 
 use super::data::SynchedData;
@@ -27,7 +30,9 @@ use super::mob::{Held, Interacted, Interactor, Swing};
 use super::states::{block_state, encode_state};
 use crate::game::value_input::Input;
 use super::tick::Effect;
-use crate::game::play::body::Physique;
+use crate::game::play::body::{Collider, Physique};
+use crate::world::Level;
+use crate::world::rails::{RailShape, is_rail};
 use crate::world::block_entities::{BaseCommandBlock, Spawner};
 use super::vehicle::Cargo;
 
@@ -157,8 +162,29 @@ pub fn gravity(entity: &Entity) -> f64 {
     entity.gravity(if entity.in_water() { WATER_GRAVITY } else { LAND_GRAVITY })
 }
 
-pub fn physique(entity: &Entity) -> Physique {
-    Physique::inert(gravity(entity), entity.no_physics, MOVEMENT_OFFSET).dragged(tick::AIR_DRAG).emitting_events().colliding(entity.collider()).rail_bound().railed(state(entity).is_some_and(|cart| cart.on_rails))
+pub fn physique(entity: &Entity, rails: [Option<[i32; 3]>; 2]) -> Physique {
+    let collider = Collider { ignored: rails, ..entity.collider() };
+    Physique::inert(gravity(entity), entity.no_physics, MOVEMENT_OFFSET).dragged(tick::AIR_DRAG).emitting_events().colliding(collider).rail_bound().railed(state(entity).is_some_and(|cart| cart.on_rails))
+}
+
+pub fn ignored_by_rails(entity: &Entity, level: &Level, experimental: bool) -> [Option<[i32; 3]>; 2] {
+    if !experimental {
+        return [None; 2];
+    }
+    let pos = new_track::rail_below(level, entity.body.position);
+    let rail = level.block(pos);
+    if !is_rail(rail) {
+        return [None; 2];
+    }
+    let [x, y, z] = pos;
+    let uphill = match RailShape::of(rail) {
+        RailShape::AscendingEast => Some([x + 1, y, z]),
+        RailShape::AscendingWest => Some([x - 1, y, z]),
+        RailShape::AscendingNorth => Some([x, y, z - 1]),
+        RailShape::AscendingSouth => Some([x, y, z + 1]),
+        _ => None,
+    };
+    [Some([x, y - 1, z]), uphill]
 }
 
 pub fn load(entity: &mut Entity, input: &mut Input) {

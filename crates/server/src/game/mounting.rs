@@ -160,17 +160,25 @@ impl Game {
         }
     }
 
-    pub(in crate::game) fn mob_start_riding(&mut self, level: usize, rider: i32, vehicle: i32) {
-        let accepts = self.entities[level].get(vehicle).map(can_add_passenger);
-        let cooled = self.entities[level].get(rider).is_some_and(can_ride);
-        if accepts != Some(true) || !cooled {
+    pub(in crate::game) fn start_riding_entity(&mut self, level: usize, rider: i32, vehicle: i32) {
+        let Some(at) = self.entities[level].get(vehicle).filter(|carrier| can_add_passenger(carrier)).map(|carrier| carrier.body.position) else {
+            return;
+        };
+        if !self.entities[level].get(rider).is_some_and(can_ride) {
             return;
         }
         self.entities[level].start_riding(rider, vehicle);
-        if let Some(uuid) = self.entities[level].get(rider).map(|entity| entity.uuid) {
-            self.post_riding_event(level, uuid, true, vehicle);
+        self.started_riding(level, rider, vehicle, at);
+    }
+
+    pub(in crate::game) fn started_riding(&mut self, level: usize, rider: i32, vehicle: i32, at: [f64; 3]) {
+        let Some((uuid, mob)) = self.entities[level].member_or_limb(rider).map(|entity| (entity.uuid, matches!(entity.behavior, Behavior::Mob(_)))) else {
+            return;
+        };
+        self.post_riding_event_at(level, uuid, true, vehicle, at);
+        if mob {
+            self.drop_leash(level, rider, true, true);
         }
-        self.drop_leash(level, rider, true, true);
     }
 
     pub(in crate::game) fn outgrow_boat(&mut self, level: usize, rider: i32) {
@@ -326,10 +334,13 @@ impl Game {
     }
 
     pub(in crate::game) fn post_riding_event(&mut self, level: usize, rider: u128, mounting: bool, vehicle: i32) {
+        if let Some(at) = self.entities[level].member_or_limb(vehicle).map(|carrier| carrier.body.position) {
+            self.post_riding_event_at(level, rider, mounting, vehicle, at);
+        }
+    }
+
+    fn post_riding_event_at(&mut self, level: usize, rider: u128, mounting: bool, vehicle: i32, at: [f64; 3]) {
         let event = if mounting { ENTITY_MOUNT } else { ENTITY_DISMOUNT };
-        let Some(at) = self.entities[level].member_or_limb(vehicle).map(|carrier| carrier.body.position) else {
-            return;
-        };
         let source = self.source_of(level, rider);
         let context = self.with_online_player(crate::world::game_events::Context::of(source, None));
         self.shared.world.levels[level].game_event(calcite_data::GameEvent::named(event), at, context);

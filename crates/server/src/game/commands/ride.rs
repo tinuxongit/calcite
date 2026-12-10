@@ -45,10 +45,9 @@ fn mount_entity(game: &mut Game, context: &Ctx, (level, rider): (usize, i32), (v
     }
     game.entities[level].start_riding(rider, seat);
     game.ghast_riders_changed(level, seat, Some(rider));
-    if let Some(uuid) = game.entities[level].member_or_limb(rider).map(|entity| entity.uuid) {
-        game.post_riding_event(level, uuid, true, seat);
+    if let Some(at) = game.entities[level].member_or_limb(seat).map(|entity| entity.body.position) {
+        game.started_riding(level, rider, seat, at);
     }
-    game.drop_leash(level, rider, true, true);
     game.send_success(&context.source, || Text::translatable("commands.ride.mount.success", names).into_tag(), true);
     Ok(1)
 }

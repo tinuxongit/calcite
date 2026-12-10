@@ -102,7 +102,7 @@ impl Game {
         entity.body.position = [x, y + y_offset, z];
         entity.apply_stack_config(&held);
         entity.body.rotation = [yaw, 0.0];
-        EntityPlan { on_walls_only: false, candidate: Some(entity), placed: None, hatched_at: None }
+        EntityPlan { on_walls_only: false, candidate: Some(entity), placed: None, hatched_at: None, blocked: false }
     }
 
     pub(in crate::game) fn dispense_armor_stand(&mut self, level: usize, source: Source, stack: &mut ItemStack) -> Outcome {

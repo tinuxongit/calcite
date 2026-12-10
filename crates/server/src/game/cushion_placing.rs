@@ -56,7 +56,7 @@ impl Game {
         entity.body.position = center;
         entity.body.rotation = [facing_yaw(player.rotation()[0]), 0.0];
         cushion::snap(&mut entity);
-        EntityPlan { on_walls_only: false, candidate: Some(entity), placed: None, hatched_at: None }
+        EntityPlan { on_walls_only: false, candidate: Some(entity), placed: None, hatched_at: None, blocked: false }
     }
 
     fn collision_hit(&self, level: usize, eye: [f64; 3], hit: BlockHit) -> BlockHit {
