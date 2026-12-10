@@ -23,11 +23,11 @@ Calcite runs your world the same way the vanilla server does, down to the bugs t
 Grab the latest build from the [downloads page](https://calcite.commonpowered.com/downloads.html). On Linux:
 
 ```sh
-chmod +x calcite-server
-./calcite-server nogui
+chmod +x calcite-26.4-beta-1-linux-x86_64
+./calcite-26.4-beta-1-linux-x86_64 nogui
 ```
 
-On Windows, open `calcite-server.exe` and the server window comes up. The [docs](https://calcite.commonpowered.com/docs.html) cover moving a world over, settings, hosting panels and updating.
+On Windows, open `calcite-26.4-beta-1-windows-x86_64.exe` and the server window comes up. The [docs](https://calcite.commonpowered.com/docs.html) cover moving a world over, settings, hosting panels and updating.
 
 ## Building
 
