@@ -5,6 +5,7 @@ use super::projectile::{Splash, splash_area, within_splash};
 use crate::game::Game;
 use crate::messages::ConnectionId;
 use crate::game::inside::extinguish_fire;
+use crate::game::play::PlayListener;
 
 const WATER_DAMAGE: f32 = 1.0;
 const REHYDRATION: i32 = 1800;
@@ -23,6 +24,9 @@ impl Game {
             for connection in self.burning_players(level, splash, &area) {
                 let mut others = Vec::new();
                 self.with_arena(connection, &mut others, |player, arena| player.extinguish_fire(arena));
+                for outcome in self.player_mut(connection).map(PlayListener::take_inside_outcomes).unwrap_or_default() {
+                    self.apply_inside_outcome(level, None, outcome);
+                }
                 self.broadcast_from(connection, &others);
             }
         }

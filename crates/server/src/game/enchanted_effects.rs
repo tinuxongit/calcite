@@ -12,7 +12,6 @@ use crate::messages::ConnectionId;
 use super::play::{Arena, Culprit, DamageSource, EffectInstance, IMPULSE_GRACE, Scores, Wear, disk_positions, look_transform};
 use super::sounds::{PlacedSound, holder_packet};
 use super::Listener;
-use super::explosion::Source;
 use super::play::PlayListener;
 
 const TICKS_PER_SECOND: f32 = 20.0;
@@ -81,7 +80,7 @@ impl Game {
     pub(super) fn culprit_of_member(&self, level: usize, member: Member) -> Option<Culprit> {
         match member {
             Member::Player(connection) => self.player(connection).map(|player| player.culprit(&self.scoreboard).aimed(player.aim(&self.shared))),
-            Member::Entity(id) => self.entities[level].get(id).map(|entity| self.source_culprit(&Source::of(entity)).aimed(entity.aim())),
+            Member::Entity(id) => self.entities[level].get(id).map(|entity| self.entity_culprit(entity)),
         }
     }
 

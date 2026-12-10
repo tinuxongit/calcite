@@ -456,7 +456,11 @@ impl Game {
             return Some(player);
         }
         let entity = self.entities[level].get(self.entities[level].entity_with_uuid(uuid)?)?;
-        Some(Culprit {
+        Some(self.entity_culprit(entity))
+    }
+
+    pub(in crate::game) fn entity_culprit(&self, entity: &Entity) -> Culprit {
+        Culprit {
             tamer: self.tamer_of(entity),
             mob: mob::is_mob(entity),
             living: mob::state(entity).is_some(),
@@ -467,7 +471,7 @@ impl Game {
             held_name: Culprit::held_name(mob::main_hand(entity)),
             team: self.entity_team(entity).map(|team| team.name.clone()),
             ..self.source_culprit(&Source::of(entity))
-        })
+        }
     }
 
     fn player_culprit(&self, uuid: u128, level: Option<usize>) -> Option<Culprit> {

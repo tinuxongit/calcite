@@ -3,14 +3,16 @@ use std::time::Duration;
 
 use calcite_protocol::play::{self, ItemAction, MovePlayer};
 
+use super::commands::{run, step_ticks_in_phase};
 use super::interaction::{MAIN_HAND, Sequence, single};
 use super::join::Session;
 use super::players::OPERATOR;
 use super::scenario::compare_scenarios;
+use super::stepping::synced_step;
 
 const STAND: [f64; 3] = [0.5625, -60.0, 0.5625];
 const SETTLE: Duration = Duration::from_millis(1500);
-const RETURN: Duration = Duration::from_millis(3000);
+const RETURN_TICKS: u64 = 60;
 const DOWN: [f32; 2] = [-90.0, 90.0];
 const SCENE: &[&str] = &[
     "gamerule natural_health_regeneration false",
@@ -45,8 +47,11 @@ fn throw(session: &mut Session) {
     session.step("throws it and picks it up", &[single(ItemAction::ReleaseUseItem)], SETTLE);
     session.step("raises it again and lets go at once", &[hand.use_item(MAIN_HAND, DOWN), single(ItemAction::ReleaseUseItem)], SETTLE);
     session.step("takes the loyal trident", &[play::set_carried_item(1)], SETTLE);
+    run(session, &["tick freeze"]);
     session.step("raises the loyal trident", &[hand.use_item(MAIN_HAND, DOWN)], SETTLE);
-    session.step("throws it and it comes back", &[single(ItemAction::ReleaseUseItem)], RETURN);
+    let thrown = synced_step(session, "throws it", &[single(ItemAction::ReleaseUseItem)], SETTLE);
+    step_ticks_in_phase(session, thrown, RETURN_TICKS);
+    run(session, &["tick unfreeze"]);
     for (label, command) in SHOTS {
         session.step(label, &[play::chat_command(command)], SETTLE);
     }

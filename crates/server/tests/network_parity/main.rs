@@ -77,6 +77,12 @@ mod sulfur_cubes;
 mod brittle_ice;
 mod icicles;
 mod frost_blocks;
+mod crit_arrows;
+mod thorns;
+mod unbreaking;
+mod orb_merges;
+mod hooked;
+mod doused;
 mod ice_balls;
 mod ice_crystals;
 mod pours;
@@ -2988,6 +2994,60 @@ const GROUPS: &[Group] = &[
         run: |pair| {
             let (vanilla, ours) = pair.addresses();
             pours::compare(vanilla, ours)
+        },
+    },
+    Group {
+        name: hooked::GROUP,
+        mode: Mode::Offline,
+        whitelisted: &[players::OPERATOR],
+        run: |pair| {
+            let (vanilla, ours) = pair.addresses();
+            hooked::compare(vanilla, ours)
+        },
+    },
+    Group {
+        name: doused::GROUP,
+        mode: Mode::Offline,
+        whitelisted: &[players::OPERATOR],
+        run: |pair| {
+            let (vanilla, ours) = pair.addresses();
+            doused::compare(vanilla, ours)
+        },
+    },
+    Group {
+        name: orb_merges::GROUP,
+        mode: Mode::Offline,
+        whitelisted: &[players::OPERATOR],
+        run: |pair| {
+            let (vanilla, ours) = pair.addresses();
+            orb_merges::compare(vanilla, ours)
+        },
+    },
+    Group {
+        name: unbreaking::GROUP,
+        mode: Mode::Offline,
+        whitelisted: &[players::OPERATOR],
+        run: |pair| {
+            let (vanilla, ours) = pair.addresses();
+            unbreaking::compare(vanilla, ours)
+        },
+    },
+    Group {
+        name: thorns::GROUP,
+        mode: Mode::Offline,
+        whitelisted: &[players::OPERATOR],
+        run: |pair| {
+            let (vanilla, ours) = pair.addresses();
+            thorns::compare(vanilla, ours)
+        },
+    },
+    Group {
+        name: crit_arrows::GROUP,
+        mode: Mode::Offline,
+        whitelisted: &[players::OPERATOR],
+        run: |pair| {
+            let (vanilla, ours) = pair.addresses();
+            crit_arrows::compare(vanilla, ours)
         },
     },
     Group {
