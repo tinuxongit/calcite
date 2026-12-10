@@ -45,7 +45,7 @@ const MASKED_NBT: [&str; 8] = [
 ];
 const HASTY_PLAYER_FILE: &str = "dff81bb8-7d9f-3846-8e69-94049db47c2a.dat";
 const HASTY_MASKED: [&str; 1] = ["OnGround"];
-const SORTED_NBT: [&str; 4] = ["attributes", "recipes", "toBeDisplayed", "PlayerScores"];
+const SORTED_NBT: [&str; 5] = ["attributes", "active_effects", "recipes", "toBeDisplayed", "PlayerScores"];
 const MASKED_STATS: [&str; 5] = [
     "minecraft:play_time",
     "minecraft:total_world_time",

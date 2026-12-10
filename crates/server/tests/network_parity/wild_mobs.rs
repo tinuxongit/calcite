@@ -104,6 +104,7 @@ pub const BEG_GROUP: &str = "wild-beg";
 pub const TONGUE_GROUP: &str = "wild-tongue";
 pub const SWOOP_GROUP: &str = "wild-swoop";
 pub const NAP_GROUP: &str = "wild-nap";
+pub const HEXES_GROUP: &str = "wild-hexes";
 pub const SPAWNING_GROUP: &str = "wild-spawning";
 pub const NETHER_SPAWNING_GROUP: &str = "wild-nether-spawning";
 pub const END_SPAWNING_GROUP: &str = "wild-end-spawning";
@@ -123,7 +124,7 @@ pub struct Wild {
     script: Script,
 }
 
-pub const ALL: [&Wild; 78] = [&BEARS, &FOXES, &PANDAS, &CATS, &ENDERMEN, &SLIMES, &DROWNED, &RAIDERS, &UNDEAD, &FARM, &VILLAGE, &NETHER, &HERDS, &POND, &MEADOW, &SEA, &DARK, &RARE, &BRUTES, &SKY, &ODD, &WARDEN, &STEEDS, &SHELLS, &DEEP, &CASTERS, &CHORES, &WITHER, &WOLOLO, &RAID, &BEDTIME, &AMBUSH, &SUMMONERS, &FIRE, &GUSTS, &STARE, &ROAR, &DAYLIGHT, &SWARM, &FROST, &STATUES, &CUBS, &BERRIES, &CHARGE, &GOO, &BOARS, &HEALERS, &BLINK, &EGGS, &BELL, &VICTORY, &TRIDENT, &HOLD, &FADING, &TRUST, &SNEEZE, &GRUMPY, &LURE, &MIMIC, &BULLETS, &SHOULDER, &SPLIT, &CARAVAN, &CREEP, &SHY, &DREAD, &TOW, &VOLLEY, &BARTER, &BEG, &TONGUE, &SWOOP, &NAP, &SPAWNING, &NETHER_SPAWNING, &END_SPAWNING, &NOISE_SPAWNING, &NOISE_TICKS];
+pub const ALL: [&Wild; 79] = [&BEARS, &FOXES, &PANDAS, &CATS, &ENDERMEN, &SLIMES, &DROWNED, &RAIDERS, &UNDEAD, &FARM, &VILLAGE, &NETHER, &HERDS, &POND, &MEADOW, &SEA, &DARK, &RARE, &BRUTES, &SKY, &ODD, &WARDEN, &STEEDS, &SHELLS, &DEEP, &CASTERS, &CHORES, &WITHER, &WOLOLO, &RAID, &BEDTIME, &AMBUSH, &SUMMONERS, &FIRE, &GUSTS, &STARE, &ROAR, &DAYLIGHT, &SWARM, &FROST, &STATUES, &CUBS, &BERRIES, &CHARGE, &GOO, &BOARS, &HEALERS, &BLINK, &EGGS, &BELL, &VICTORY, &TRIDENT, &HOLD, &FADING, &TRUST, &SNEEZE, &GRUMPY, &LURE, &MIMIC, &BULLETS, &SHOULDER, &SPLIT, &CARAVAN, &CREEP, &SHY, &DREAD, &TOW, &VOLLEY, &BARTER, &BEG, &TONGUE, &SWOOP, &NAP, &HEXES, &SPAWNING, &NETHER_SPAWNING, &END_SPAWNING, &NOISE_SPAWNING, &NOISE_TICKS];
 
 pub const BEARS: Wild = Wild {
     group: BEARS_GROUP,
@@ -1145,6 +1146,15 @@ fn play_swoop(session: &mut Session) {
     use Act::{Run, Step};
     play_acts(session, &SWOOP, &[Step(SWOOP_TICKS), Run(SWOOP.looks), Run(CAT_GUARD), Step(SWOOP_TICKS), Run(SWOOP.looks)]);
 }
+
+pub const HEXES: Wild = Wild {
+    group: HEXES_GROUP,
+    scene: &["difficulty normal", "time set 18000", "effect give @s minecraft:resistance infinite 4 true"],
+    masked: None,
+    mobs: &[r#"summon witch 8.5 -60 18.5 {UUID:[I;9,9,87,1],PersistenceRequired:1b,Tags:["wild"]}"#],
+    looks: &["data get entity @s active_effects", "data get entity 00000009-0000-0009-0000-005700000001 Health"],
+    script: |session| play(session, &HEXES),
+};
 
 pub const NAP: Wild = Wild {
     group: NAP_GROUP,
