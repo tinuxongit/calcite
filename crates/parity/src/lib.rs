@@ -75,12 +75,19 @@ pub fn vanilla_main(
     main_class: &str,
     args: &[&str],
 ) -> Command {
-    let vanilla = Vanilla::locate(Path::new(manifest_dir));
+    launch(&Vanilla::locate(Path::new(manifest_dir)), dir, jvm_args, main_class, args)
+}
+
+pub fn previous_vanilla_server(manifest_dir: &str, dir: &Path, args: &[&str]) -> Command {
+    launch(&Vanilla::locate_previous(Path::new(manifest_dir)), dir, &[], SERVER_MAIN, args)
+}
+
+fn launch(vanilla: &Vanilla, dir: &Path, jvm_args: &[String], main_class: &str, args: &[&str]) -> Command {
     let classpath =
         env::join_paths(vanilla.classpath()).expect("classpath entries contain a separator");
     let mut command = Command::new(vanilla.java());
     command
-        .arg(quick_start::flag(&vanilla, Launch::of(jvm_args)))
+        .arg(quick_start::flag(vanilla, Launch::of(jvm_args)))
         .args(jvm_args)
         .arg("-cp")
         .arg(classpath)

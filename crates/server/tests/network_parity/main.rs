@@ -420,6 +420,7 @@ mod tnt_priming;
 mod structure_blocks;
 mod travel;
 mod unpacking;
+mod upgraded_world;
 mod transfer;
 mod transforming;
 mod tripwires;
@@ -4238,6 +4239,17 @@ const GROUPS: &[Group] = &[
             explorer_maps::set_up(pair);
             let (vanilla, ours) = pair.addresses();
             explorer_maps::compare(vanilla, ours)
+        },
+    },
+    Group {
+        name: upgraded_world::GROUP,
+        mode: Mode::Offline,
+        whitelisted: &[],
+        run: |pair| {
+            pair.noise = true;
+            upgraded_world::set_up(pair);
+            let (vanilla, ours) = pair.addresses();
+            upgraded_world::drive(vanilla, ours)
         },
     },
     Group {

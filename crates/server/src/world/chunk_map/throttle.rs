@@ -12,16 +12,6 @@ pub enum Throttled {
     Submitted(ChunkPos, u8),
 }
 
-impl Throttled {
-    fn priority(&self) -> u8 {
-        match self {
-            Throttled::Moved(..) => 0,
-            Throttled::Released(_) => 1,
-            Throttled::Submitted(..) => 2,
-        }
-    }
-}
-
 #[derive(Default)]
 pub struct Throttle {
     queue: BTreeSet<(u8, u64, ChunkPos)>,
@@ -29,39 +19,69 @@ pub struct Throttle {
     in_execution: crate::world::pos_hash::PosSet<ChunkPos>,
     awaiting: Vec<ChunkPos>,
     next: u64,
+    awake: bool,
 }
 
 impl Throttle {
-    pub fn dispatch(&mut self, mut events: Vec<Throttled>) -> Vec<ChunkPos> {
-        events.sort_by_key(Throttled::priority);
-        let mut released = Vec::new();
+    pub fn dispatch(&mut self, events: Vec<Throttled>, sees: impl Fn(ChunkPos) -> bool) -> Vec<TicketChange> {
+        let mut changes = Vec::new();
         for event in events {
             match event {
                 Throttled::Moved(pos, level) => self.resort(pos, level),
                 Throttled::Released(pos) => {
                     self.unqueue(pos);
                     self.release(pos);
-                    released.push(pos);
+                    changes.push(TicketChange::Remove(pos, PlayerTickets::loading_ticket()));
+                    self.wake(&sees, &mut changes);
                 }
-                Throttled::Submitted(pos, level) => self.submit(pos, level),
+                Throttled::Submitted(pos, level) => {
+                    self.submit(pos, level);
+                    self.wake(&sees, &mut changes);
+                }
             }
         }
-        released
+        changes
+    }
+
+    fn wake(&mut self, sees: &impl Fn(ChunkPos) -> bool, changes: &mut Vec<TicketChange>) {
+        if self.awake {
+            return;
+        }
+        while self.in_execution.len() < MAX_IN_EXECUTION
+            && let Some(pos) = self.pop()
+        {
+            if sees(pos) {
+                self.execute(pos);
+                changes.push(TicketChange::Add(pos, PlayerTickets::loading_ticket()));
+                self.awake = true;
+                return;
+            }
+        }
     }
 
     pub fn take(&mut self, sees: impl Fn(ChunkPos) -> bool) -> Vec<ChunkPos> {
         let mut taken = Vec::new();
         while self.in_execution.len() < MAX_IN_EXECUTION
-            && let Some((_, _, pos)) = self.queue.pop_first()
+            && let Some(pos) = self.pop()
         {
-            self.queued.remove(&pos);
             if sees(pos) {
-                self.in_execution.insert(pos);
-                self.awaiting.push(pos);
+                self.execute(pos);
                 taken.push(pos);
             }
         }
+        self.awake = false;
         taken
+    }
+
+    fn pop(&mut self) -> Option<ChunkPos> {
+        let (_, _, pos) = self.queue.pop_first()?;
+        self.queued.remove(&pos);
+        Some(pos)
+    }
+
+    fn execute(&mut self, pos: ChunkPos) {
+        self.in_execution.insert(pos);
+        self.awaiting.push(pos);
     }
 
     pub fn awaiting(&self) -> &[ChunkPos] {
@@ -104,9 +124,9 @@ impl Throttle {
 impl ChunkMap {
     pub fn release_player_tickets(&mut self) {
         let staged = std::mem::take(&mut self.staged_throttle);
-        let released = self.throttle.dispatch(staged);
-        let removed = released.into_iter().map(|pos| TicketChange::Remove(pos, PlayerTickets::loading_ticket())).collect();
-        self.apply_now(removed);
+        let players = &self.players;
+        let changes = self.throttle.dispatch(staged, |pos| players.sees(pos));
+        self.apply_now(changes);
         self.take_throttled();
     }
 

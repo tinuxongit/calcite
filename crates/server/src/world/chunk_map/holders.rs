@@ -44,6 +44,7 @@ pub struct Holder {
     pub level: u8,
     pub stored: Stored,
     pub reached: Option<ChunkStatus>,
+    pub persisted: Option<ChunkStatus>,
     pub busy: bool,
     pub abandoned: bool,
     pub promoted: FullStatus,
@@ -58,6 +59,7 @@ impl Holder {
             level,
             stored: Stored::Unread,
             reached: None,
+            persisted: None,
             busy: false,
             abandoned: false,
             promoted: FullStatus::Inaccessible,
@@ -67,8 +69,8 @@ impl Holder {
         }
     }
 
-    pub fn saved_at_least(&self, status: ChunkStatus) -> bool {
-        matches!(self.stored, Stored::Saved(saved) if saved >= status)
+    pub fn persisted_at_least(&self, status: ChunkStatus) -> bool {
+        self.persisted.is_some_and(|persisted| persisted >= status)
     }
 
     pub fn reached_at_least(&self, status: ChunkStatus) -> bool {

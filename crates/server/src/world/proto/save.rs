@@ -1,4 +1,5 @@
 use calcite_data::DimensionType;
+use calcite_java::{block_pos_hash, collection_set_capacity, hash_map_order, hash_map_order_in};
 use calcite_nbt::{Compound, Tag};
 use calcite_world::{STATUS, SavedParts, serialize};
 
@@ -16,7 +17,7 @@ pub fn serialize_proto(proto: &Proto, structures: Compound, dimension: &Dimensio
         _ => Vec::new(),
     };
     let parts = SavedParts {
-        block_entities: proto.chunk.block_entities.clone(),
+        block_entities: pending_save_order(&proto.chunk.block_entities),
         block_ticks: ticks(&proto.chunk.kept.block_ticks),
         fluid_ticks: ticks(&proto.chunk.kept.fluid_ticks),
         structures,
@@ -39,4 +40,17 @@ pub fn serialize_proto(proto: &Proto, structures: Compound, dimension: &Dimensio
         tag.insert("PostProcessing".to_owned(), post_processing.clone());
     }
     tag.into_java_order()
+}
+
+fn pending_save_order(entities: &[Compound]) -> Vec<Compound> {
+    let hashes: Vec<i32> = entities
+        .iter()
+        .map(|entity| block_pos_hash(["x", "y", "z"].map(|axis| entity.int(axis).unwrap_or(0))))
+        .collect();
+    let pending = hash_map_order(&hashes);
+    let inserted: Vec<i32> = pending.iter().map(|&index| hashes[index]).collect();
+    hash_map_order_in(&inserted, collection_set_capacity(entities.len()))
+        .into_iter()
+        .map(|slot| entities[pending[slot]].clone())
+        .collect()
 }

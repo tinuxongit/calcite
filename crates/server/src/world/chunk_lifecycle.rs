@@ -168,15 +168,11 @@ impl World {
 
 impl Level {
     pub(super) fn step_finished(&mut self, step: Step) {
-        if step.status == ChunkStatus::InitializeLight {
+        if step.status == ChunkStatus::InitializeLight && !step.loading {
             self.light_generated(step.pos, true);
         }
-        let persisted = self.persisted_status(step.pos).map_or(step.status, |persisted| persisted.min(ChunkStatus::Spawn));
-        let reached = persisted.max(step.status);
-        if reached > step.status {
-            self.retrogen_skipped(step.pos, step.status, reached);
-        }
-        self.chunk_map.step_finished(step, reached);
+        let persisted = self.persisted_status(step.pos).unwrap_or(step.status);
+        self.chunk_map.step_finished(step, persisted);
     }
 
     fn unload(&mut self, index: usize, pos: (i32, i32), game_time: i64) -> Option<SaveJob> {

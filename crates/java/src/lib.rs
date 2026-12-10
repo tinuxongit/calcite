@@ -31,7 +31,7 @@ pub mod uri;
 pub mod uuid;
 
 pub use hash::{
-    block_pos_hash, copied_capacity, grown_capacity, hash_bucket, hash_map_order, hash_map_order_in, hash_map_order_of, identifier_hash, new_set_capacity, sized_capacity,
+    block_pos_hash, collection_set_capacity, copied_capacity, grown_capacity, hash_bucket, hash_map_order, hash_map_order_in, hash_map_order_of, identifier_hash, new_set_capacity, sized_capacity,
     string_hash, uuid_hash,
 };
 pub use character_name::code_point_of;

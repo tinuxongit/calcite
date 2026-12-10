@@ -21,7 +21,7 @@ use super::tape::Tape;
 use super::{
     MANIFEST_DIR, broken_stats, chunks, configuration_tasks, console, datapacks, demo, entity_files, explorer_maps, far_structures, intention, locate, light, maps, noise, players, regions, returning, saved,
     crossing, portal_entities, portal_spawns, portals, registry_tags, reloading, send_frames, server_settings, services, speed, startup_properties, text_filter, travel,
-    status_request, wild_mobs, world, worldgen_pack,
+    status_request, upgraded_world, wild_mobs, world, worldgen_pack,
 };
 
 const STARTUP_LIMIT: Duration = Duration::from_secs(180);
@@ -148,7 +148,7 @@ pub fn free_port() -> u16 {
     port
 }
 
-const VIEW_DISTANCES: [(&str, u8); 19] = [
+const VIEW_DISTANCES: [(&str, u8); 20] = [
     (wild_mobs::NOISE_SPAWNING_GROUP, wild_mobs::FAR_SPAWNING_DISTANCE),
     (wild_mobs::NOISE_TICKS_GROUP, wild_mobs::FAR_SPAWNING_DISTANCE),
     (wild_mobs::NETHER_SPAWNING_GROUP, wild_mobs::FAR_SPAWNING_DISTANCE),
@@ -160,6 +160,7 @@ const VIEW_DISTANCES: [(&str, u8); 19] = [
     ("chunks", chunks::VIEW_DISTANCE),
     ("travel", travel::VIEW_DISTANCE),
     (noise::GROUP, noise::VIEW_DISTANCE),
+    (upgraded_world::GROUP, upgraded_world::VIEW_DISTANCE),
     (worldgen_pack::GROUP, worldgen_pack::VIEW_DISTANCE),
     (speed::FLAT, speed::VIEW_DISTANCE),
     (speed::NOISE, speed::VIEW_DISTANCE),

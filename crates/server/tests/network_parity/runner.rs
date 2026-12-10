@@ -15,7 +15,7 @@ use super::pair::{self, Mode, Pair, Reference, Setup};
 use super::schedule::{Kind, Remembered, Timed};
 use super::services::MojangKey;
 use super::tape::Tape;
-use super::{Group, clock, crossing, dragons, explorer_maps, far_structures, locate, maps, noise, players, portal_entities, portals, reloading, returning, schedule, tape_key, wild_mobs};
+use super::{Group, clock, crossing, dragons, explorer_maps, far_structures, locate, maps, noise, players, portal_entities, portals, reloading, returning, schedule, tape_key, upgraded_world, wild_mobs};
 use super::world::World;
 
 const JOBS_VARIABLE: &str = "PARITY_JOBS";
@@ -87,6 +87,8 @@ struct Outcome {
 pub fn group_world(group: &str) -> World {
     if [noise::GROUP, explorer_maps::GROUP, locate::GROUP, far_structures::GROUP, wild_mobs::NOISE_SPAWNING_GROUP, wild_mobs::NOISE_TICKS_GROUP].contains(&group) {
         World::Noise
+    } else if group == upgraded_world::GROUP {
+        World::PreviousNoise
     } else if [portals::GROUP, crossing::GROUP, portal_entities::GROUP, maps::NETHER_GROUP, reloading::GROUP, dragons::GROUP, wild_mobs::NETHER_SPAWNING_GROUP, wild_mobs::END_SPAWNING_GROUP].contains(&group) {
         World::Portal
     } else {

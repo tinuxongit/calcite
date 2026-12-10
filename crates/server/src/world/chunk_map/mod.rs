@@ -60,9 +60,10 @@ pub struct ChunkMap {
     pending_full: BTreeSet<ChunkPos>,
     task_order: crate::world::pos_hash::PosMap<ChunkPos, u64>,
     next_task: u64,
-    demand: crate::world::pos_hash::PosMap<ChunkPos, (u8, ChunkStatus)>,
+    demand: crate::world::pos_hash::PosMap<ChunkPos, generation::Demand>,
     requests: crate::world::pos_hash::PosMap<ChunkPos, ChunkStatus>,
     demand_stale: bool,
+    needs_generation: crate::world::pos_hash::PosMap<(ChunkPos, ChunkStatus), bool>,
     far_ready: RefCell<crate::world::pos_hash::PosSet<(ChunkPos, ChunkStatus)>>,
     drops: BTreeSet<ChunkPos>,
     reads: Vec<ChunkPos>,
@@ -93,6 +94,7 @@ impl ChunkMap {
             demand: Default::default(),
             requests: Default::default(),
             demand_stale: false,
+            needs_generation: Default::default(),
             far_ready: RefCell::default(),
             drops: BTreeSet::new(),
             reads: Vec::new(),
@@ -384,6 +386,7 @@ impl ChunkMap {
                     Stored::Saved(status) => Some(status),
                     Stored::Unread | Stored::Reading | Stored::Missing => None,
                 };
+                holder.persisted = holder.reached;
                 self.dirty.extend(around(pos, 1));
                 true
             }

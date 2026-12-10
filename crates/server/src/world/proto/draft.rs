@@ -117,11 +117,10 @@ impl Draft {
             .map(|index| Tag::List(raw.post_processing(index).iter().map(|&offset| Tag::Short(offset as i16)).collect()))
             .collect();
         proto.post_processing = Some(Tag::List(post_processing));
-        proto.chunk.block_entities = raw
-            .block_entities()
-            .iter()
-            .map(|(&position, entity)| block_entity(position, entity))
-            .collect();
+        let previous: Vec<Option<[i32; 3]>> = proto.chunk.block_entities.iter().map(saved_position).collect();
+        let mut entities: Vec<([i32; 3], Compound)> = raw.block_entities().iter().map(|(&position, entity)| (position, block_entity(position, entity))).collect();
+        entities.sort_by_key(|(position, _)| previous.iter().position(|old| *old == Some(*position)).unwrap_or(usize::MAX));
+        proto.chunk.block_entities = entities.into_iter().map(|(_, tag)| tag).collect();
         proto.chunk.kept.block_ticks = Some(ticks(raw.block_ticks(), |kind| Block::from_id(kind).map(|block| block.name())));
         proto.chunk.kept.fluid_ticks = Some(ticks(raw.fluid_ticks(), |kind| {
             calcite_data::registry(FLUIDS).and_then(|fluids| fluids.name_of(usize::from(kind)))
@@ -265,8 +264,12 @@ fn block_entity([x, y, z]: [i32; 3], entity: &BlockEntity) -> Compound {
     tag.into_java_order()
 }
 
+fn saved_position(tag: &Compound) -> Option<[i32; 3]> {
+    Some([tag.int("x")?, tag.int("y")?, tag.int("z")?])
+}
+
 fn loaded_block_entity(tag: &Compound) -> Option<([i32; 3], BlockEntity)> {
-    let position = [tag.int("x")?, tag.int("y")?, tag.int("z")?];
+    let position = saved_position(tag)?;
     let id = tag.string("id")?;
     if id == PENDING {
         return Some((position, BlockEntity::Pending));

@@ -50,6 +50,12 @@ impl Level {
         self.light_loaded(pos.0, pos.1);
     }
 
+    pub(in crate::world) fn light_blocks_settled(&mut self, pos: (i32, i32)) {
+        if self.light.is_initialized(pos) {
+            self.light.initialized.push(pos);
+        }
+    }
+
     pub(in crate::world) fn light_step(&mut self, pos: (i32, i32)) {
         self.light.held.remove(&pos);
         self.light.initialized.push(pos);

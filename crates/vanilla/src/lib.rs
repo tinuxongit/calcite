@@ -10,8 +10,18 @@ pub struct Vanilla {
     cache: PathBuf,
 }
 
+const PREVIOUS: &str = "previous_";
+
 impl Vanilla {
     pub fn locate(start: &Path) -> Vanilla {
+        Vanilla::release(start, "", "run tools/vanilla.sh")
+    }
+
+    pub fn locate_previous(start: &Path) -> Vanilla {
+        Vanilla::release(start, PREVIOUS, "run tools/vanilla.sh on that release's branch")
+    }
+
+    fn release(start: &Path, prefix: &str, remedy: &str) -> Vanilla {
         let root = start
             .ancestors()
             .find(|dir| dir.join("vanilla.toml").is_file())
@@ -22,8 +32,9 @@ impl Vanilla {
             .parse()
             .unwrap_or_else(|error| panic!("invalid {}: {error}", config_path.display()));
         let text = |key: &str| {
+            let key = format!("{prefix}{key}");
             config
-                .get(key)
+                .get(&key)
                 .and_then(toml::Value::as_str)
                 .unwrap_or_else(|| panic!("{} has no {key}", config_path.display()))
                 .to_owned()
@@ -33,7 +44,7 @@ impl Vanilla {
         let dir = cache.join(&version);
         assert!(
             dir.join("generated").is_dir() && dir.join("bundle").is_dir(),
-            "vanilla {version} is missing in {}: run tools/vanilla.sh",
+            "vanilla {version} is missing in {}: {remedy}",
             dir.display()
         );
         Vanilla {

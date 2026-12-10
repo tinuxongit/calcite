@@ -11,7 +11,8 @@ use flate2::Compression;
 use flate2::read::GzDecoder;
 use flate2::write::GzEncoder;
 use calcite_nbt::{Accounter, Tag, read_named, write_named};
-use calcite_parity::vanilla_server;
+use calcite_parity::{previous_vanilla_server, vanilla_server};
+use calcite_vanilla::Vanilla;
 use calcite_world::{ChunkStorage, LevelData};
 
 use super::MANIFEST_DIR;
@@ -66,20 +67,47 @@ const FNV_OFFSET: u64 = 0xcbf2_9ce4_8422_2325;
 const FNV_PRIME: u64 = 0x0100_0000_01b3;
 const DRAGON_FIGHT: &str = "dimensions/minecraft/the_end/data/minecraft/ender_dragon_fight.dat";
 const DRAGON_KILLED: [(&str, i8); 3] = [("needs_state_scanning", 0), ("dragon_killed", 1), ("previously_killed", 1)];
-const FLAT: Recipe = Recipe { name: "world", kind: FLAT_TYPE, forced: FLAT_FORCED, full: Full::Square(FULL_CHUNKS), time: GENERATION_TIME, settle: |_| {} };
+const FLAT: Recipe = Recipe {
+    name: "world",
+    release: Release::Current,
+    kind: FLAT_TYPE,
+    forced: FLAT_FORCED,
+    full: Full::Square(FULL_CHUNKS),
+    time: GENERATION_TIME,
+    settle: |_| {},
+};
 const NOISE: Recipe = Recipe {
     name: "structured-noise-world",
+    release: Release::Current,
     kind: NOISE_TYPE,
     forced: NOISE_FORCED,
     full: Full::AroundSpawn(NOISE_FULL_RADIUS),
     time: NOISE_GENERATION_TIME,
     settle: |_| {},
 };
-const PORTAL: Recipe = Recipe { name: "portal-world", kind: FLAT_TYPE, forced: PORTAL_FORCED, full: Full::Square(FULL_CHUNKS), time: PORTAL_GENERATION_TIME, settle: settle_portal };
+const PORTAL: Recipe = Recipe {
+    name: "portal-world",
+    release: Release::Current,
+    kind: FLAT_TYPE,
+    forced: PORTAL_FORCED,
+    full: Full::Square(FULL_CHUNKS),
+    time: PORTAL_GENERATION_TIME,
+    settle: settle_portal,
+};
+const PREVIOUS_NOISE: Recipe = Recipe {
+    name: "previous-release-noise-world",
+    release: Release::Previous,
+    kind: NOISE_TYPE,
+    forced: NOISE_FORCED,
+    full: Full::AroundSpawn(NOISE_FULL_RADIUS),
+    time: NOISE_GENERATION_TIME,
+    settle: |_| {},
+};
 static GENERATING: Mutex<()> = Mutex::new(());
 
 struct Recipe {
     name: &'static str,
+    release: Release,
     kind: &'static str,
     forced: &'static str,
     full: Full,
@@ -92,6 +120,13 @@ pub enum World {
     Flat,
     Noise,
     Portal,
+    PreviousNoise,
+}
+
+#[derive(Clone, Copy)]
+enum Release {
+    Current,
+    Previous,
 }
 
 struct CacheLock(PathBuf);
@@ -142,6 +177,7 @@ impl World {
             World::Flat => &FLAT,
             World::Noise => &NOISE,
             World::Portal => &PORTAL,
+            World::PreviousNoise => &PREVIOUS_NOISE,
         }
     }
 
@@ -189,7 +225,11 @@ fn generation_id() -> String {
 }
 
 fn cache_dir(recipe: &Recipe) -> PathBuf {
-    let text = format!("{}{}{:?}", recipe.kind, recipe.forced, recipe.full);
+    let made_by = match recipe.release {
+        Release::Current => String::new(),
+        Release::Previous => Vanilla::locate_previous(Path::new(MANIFEST_DIR)).version,
+    };
+    let text = format!("{}{}{:?}{made_by}", recipe.kind, recipe.forced, recipe.full);
     let key = text.bytes().fold(FNV_OFFSET, |hash, byte| (hash ^ u64::from(byte)).wrapping_mul(FNV_PRIME));
     shelf().join(WORLDS).join(format!("{}-{key:016x}", recipe.name))
 }
@@ -206,7 +246,7 @@ fn cached(recipe: &Recipe) -> PathBuf {
 }
 
 fn generate(recipe: &Recipe, dir: &Path) {
-    let Recipe { kind, forced, full, time, settle, .. } = recipe;
+    let Recipe { release, kind, forced, full, time, settle, .. } = recipe;
     let world = dir.join("world");
     if dir.exists() {
         fs::remove_dir_all(dir).expect("old world cache can be removed");
@@ -218,7 +258,11 @@ fn generate(recipe: &Recipe, dir: &Path) {
     )
     .expect("writable");
     fs::write(dir.join("eula.txt"), "eula=true\n").expect("writable");
-    let mut vanilla = vanilla_server(MANIFEST_DIR, dir, &["nogui"])
+    let mut server = match release {
+        Release::Current => vanilla_server(MANIFEST_DIR, dir, &["nogui"]),
+        Release::Previous => previous_vanilla_server(MANIFEST_DIR, dir, &["nogui"]),
+    };
+    let mut vanilla = server
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::inherit())
@@ -283,7 +327,7 @@ fn check_chunks(world: &Path, regions: &str, xs: RangeInclusive<i32>, zs: RangeI
                 .unwrap_or_else(|error| panic!("chunk {x},{z} can't be read: {error}"))
                 .unwrap_or_else(|| panic!("vanilla did not save chunk {x},{z}"));
             assert_eq!(
-                chunk.string("status"),
+                chunk.string("status").or_else(|| chunk.string("Status")),
                 Some("minecraft:full"),
                 "chunk {x},{z} is not fully generated; raise GENERATION_TIME"
             );

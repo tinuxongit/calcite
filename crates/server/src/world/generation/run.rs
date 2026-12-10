@@ -26,7 +26,11 @@ impl Level {
     }
 
     pub(in crate::world) fn run_step(&mut self, index: usize, step: Step, mobs: OriginalMobs) -> Ran {
-        let Step { pos, status } = step;
+        let Step { pos, status, loading } = step;
+        if loading && status != ChunkStatus::Full {
+            self.run_loading_step(pos, status);
+            return Ran::Done;
+        }
         match status {
             ChunkStatus::Spawn => {
                 if !self.protos.get(&pos).is_some_and(Proto::is_upgrading) {
@@ -140,8 +144,23 @@ impl Level {
         }
     }
 
+    fn run_loading_step(&mut self, pos: ChunkPos, status: ChunkStatus) {
+        match status {
+            ChunkStatus::Features => self.drop_noise_biomes(pos),
+            ChunkStatus::InitializeLight => {
+                self.settle(pos);
+                self.light_blocks_settled(pos);
+            }
+            ChunkStatus::Light => {
+                self.settle(pos);
+                self.light_step(pos);
+            }
+            _ => {}
+        }
+    }
+
     fn worldgen_job(&mut self, noise: Arc<Worldgen>, level: usize, step: Step) -> Option<Job> {
-        let Step { pos, status } = step;
+        let Step { pos, status, .. } = step;
         match status {
             ChunkStatus::StructureStarts if noise.generates_structures() => {
                 let existing: Vec<usize> = self.structures.valid_references(pos).into_iter().map(|(structure, _)| structure).collect();
@@ -284,16 +303,6 @@ impl Level {
 
     pub(in crate::world) fn persisted_status(&self, pos: ChunkPos) -> Option<ChunkStatus> {
         self.drafts.get(&pos).map(|draft| draft.proto.status).or_else(|| self.protos.get(&pos).map(|proto| proto.status))
-    }
-
-    pub(in crate::world) fn retrogen_skipped(&mut self, pos: ChunkPos, from: ChunkStatus, to: ChunkStatus) {
-        if from < ChunkStatus::Features && to >= ChunkStatus::Features {
-            self.drop_noise_biomes(pos);
-        }
-        if from < ChunkStatus::Light && to >= ChunkStatus::Light {
-            self.settle(pos);
-            self.light_step(pos);
-        }
     }
 
     fn take_draft(&mut self, pos: ChunkPos) -> Option<Draft> {
