@@ -40,8 +40,12 @@ impl Hanging {
         Hanging { pos: [0; 3], direction: Direction::South, ticks_since_check: 0 }
     }
 
+    fn due(&self) -> bool {
+        self.ticks_since_check >= CHECK_INTERVAL
+    }
+
     fn check_due(&mut self) -> bool {
-        let due = self.ticks_since_check >= CHECK_INTERVAL;
+        let due = self.due();
         self.ticks_since_check += 1;
         if due {
             self.ticks_since_check = 0;
@@ -135,8 +139,15 @@ pub fn drop_position(entity: &Entity, direction: Direction) -> [f64; 3] {
 }
 
 pub fn below_world(entity: &Entity, world: &World, level: usize) -> bool {
-    let min_y = world.levels[level].dimension_type.min_y;
+    below(entity, world.levels[level].dimension_type.min_y)
+}
+
+fn below(entity: &Entity, min_y: i32) -> bool {
     entity.body.position[1] < f64::from(min_y - BELOW_WORLD)
+}
+
+pub fn rests(entity: &mut Entity, min_y: i32) -> bool {
+    !below(entity, min_y) && hanging_mut(entity).is_some_and(|hanging| !hanging.due() && !hanging.check_due())
 }
 
 pub fn sound(entity: &Entity, name: &str) -> Option<Effect> {

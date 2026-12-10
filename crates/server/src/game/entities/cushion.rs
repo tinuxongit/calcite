@@ -55,6 +55,30 @@ impl CushionState {
     pub fn new() -> CushionState {
         CushionState { pos: [0; 3], ticks_since_check: 0 }
     }
+
+    fn due(&self) -> bool {
+        self.ticks_since_check >= CHECK_INTERVAL
+    }
+
+    fn check_due(&mut self) -> bool {
+        let due = self.due();
+        self.ticks_since_check += 1;
+        if due {
+            self.ticks_since_check = 0;
+        }
+        due
+    }
+}
+
+pub fn rests(entity: &mut Entity, min_y: i32) -> bool {
+    if below_world(entity, min_y) {
+        return false;
+    }
+    state_mut(entity).is_some_and(|cushion| !cushion.due() && !cushion.check_due())
+}
+
+fn below_world(entity: &Entity, min_y: i32) -> bool {
+    entity.body.position[1] < f64::from(min_y - BELOW_WORLD)
 }
 
 fn state_mut(entity: &mut Entity) -> Option<&mut CushionState> {
@@ -125,18 +149,12 @@ pub fn save(entity: &Entity, put: &mut dyn FnMut(&str, Tag)) {
 }
 
 pub fn tick(entity: &mut Entity, world: &World, level: usize, entity_drops: bool) -> Vec<Effect> {
-    if entity.body.position[1] < f64::from(world.levels[level].dimension_type.min_y - BELOW_WORLD) {
+    if below_world(entity, world.levels[level].dimension_type.min_y) {
         return vec![Effect::Discard];
     }
-    let Some(cushion) = state_mut(entity) else {
-        return Vec::new();
-    };
-    let due = cushion.ticks_since_check >= CHECK_INTERVAL;
-    cushion.ticks_since_check += 1;
-    if !due {
+    if !state_mut(entity).is_some_and(CushionState::check_due) {
         return Vec::new();
     }
-    cushion.ticks_since_check = 0;
     let mut effects = match soaked_in(entity, world, level) {
         Some(fluid) => soak(entity, fluid, entity_drops),
         None => Vec::new(),
