@@ -28,6 +28,10 @@ const CALM: &[&str] = &["effect clear @e[type=villager] minecraft:regeneration"]
 const ARMORER: &str = r#"summon villager 2.5 -60 0.5 {NoAI:1b,Silent:1b,Rotation:[90f,0f],VillagerData:{type:"minecraft:plains",profession:"minecraft:armorer",level:1}}"#;
 const FARMER: &str = r#"summon villager 1.5 -60 -1.5 {NoAI:1b,Silent:1b,Rotation:[90f,0f],VillagerData:{type:"minecraft:plains",profession:"minecraft:farmer",level:1},Offers:{Recipes:[{buy:{id:"minecraft:emerald",count:3},sell:{id:"minecraft:bread",count:6},maxUses:2,xp:12,rewardExp:0b,priceMultiplier:0.05f},{buy:{id:"minecraft:coal",count:15},buyB:{id:"minecraft:emerald",count:1},sell:{id:"minecraft:emerald",count:2},maxUses:4,rewardExp:0b,priceMultiplier:0.05f}]}}"#;
 const LIBRARIAN: &str = r#"summon villager 2.5 -60 2.5 {NoAI:1b,Silent:1b,Rotation:[90f,0f],VillagerData:{type:"minecraft:desert",profession:"minecraft:librarian",level:1}}"#;
+const STRIKES: &[&str] = &[
+    r#"damage @e[type=villager,limit=1,nbt={VillagerData:{profession:"minecraft:farmer"}}] 1 minecraft:player_attack by @s"#,
+    r#"damage @e[type=villager,limit=1,nbt={VillagerData:{profession:"minecraft:farmer"}}] 100 minecraft:player_attack by @s"#,
+];
 const BABY: &str = "summon villager 2.5 -60 -1.5 {NoAI:1b,Age:-24000,Rotation:[90f,0f]}";
 const JOBLESS: &str = "summon villager 0.5 -60 2.5 {NoAI:1b,Rotation:[180f,0f]}";
 
@@ -84,6 +88,9 @@ fn market(session: &mut Session) {
     let librarian = summon(session, LIBRARIAN);
     talk(session, "opens the librarian's trades", librarian);
     close(session, "closes the librarian's trades");
+    talk(session, "opens the farmer's trades a last time", farmer);
+    run(session, STRIKES);
+    session.step("lets the farmer's body vanish", &[], SETTLE);
 }
 
 pub fn compare(vanilla: SocketAddr, ours: SocketAddr) -> Vec<String> {

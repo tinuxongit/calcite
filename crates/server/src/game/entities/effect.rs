@@ -23,7 +23,7 @@ pub enum Effect {
     CompostAtJobSite,
     EnsureOffers,
     CatchUpDemand(i32),
-    Reprice(Option<u128>),
+    Reprice(Box<mob::Reprice>),
     Witnessed(Box<mob::Witnessed>),
     StartSleeping([i32; 3]),
     LeaveBed([i32; 3], bool),

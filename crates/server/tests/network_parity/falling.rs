@@ -3,13 +3,13 @@ use std::time::Duration;
 
 use calcite_protocol::play;
 
-use super::commands::{resave_chunks, wait_out_chunk_saves};
+use super::commands::{resave_chunks, run, step_ticks_in_phase, synced_command, wait_out_chunk_saves};
 use super::join::Session;
 use super::players::OPERATOR;
 use super::scenario::compare_scenarios;
 
 const SETTLE: Duration = Duration::from_millis(1500);
-const RESAVED: &[&str] = &["~-2 ~10 ~2", "~2 ~10 ~", "~2 ~10 ~2", "~ ~10 ~", "~-3 ~10 ~-3", "~3 ~10 ~-3", "~7 ~10 ~", "~7 ~10 ~2", "~7 ~10 ~-2"];
+const RESAVED: &[&str] = &["~-2 ~10 ~2", "~2 ~10 ~", "~2 ~10 ~2", "~ ~10 ~", "~-3 ~10 ~-3", "~3 ~10 ~-3", "~7 ~10 ~", "~7 ~10 ~2", "~7 ~10 ~-2", "~10 ~10 ~"];
 
 const FALLS: &[&str] = &[
     "gamerule random_tick_speed 0",
@@ -39,8 +39,16 @@ const FALLS: &[&str] = &[
     r#"summon falling_block ~7 ~3 ~-2 {BlockState:"minecraft:cactus"}"#,
 ];
 
+pub const GROUP: &str = "falling";
+const DROP_TICKS: u64 = 60;
+const BROKEN_FALL: &str = r#"summon falling_block ~10 ~3 ~ {BlockState:"minecraft:sand"}"#;
+const DROP_LOOKS: &[&str] = &[
+    r#"tellraw @s {"nbt":"Pos","entity":"@e[type=item,limit=1]"}"#,
+    r#"tellraw @s {"nbt":"Motion","entity":"@e[type=item,limit=1]"}"#,
+];
+
 pub fn compare(vanilla: SocketAddr, ours: SocketAddr) -> Vec<String> {
-    compare_scenarios((vanilla, None), (ours, None), "falling", &[(OPERATOR, fall)])
+    compare_scenarios((vanilla, None), (ours, None), GROUP, &[(OPERATOR, fall)])
 }
 
 fn fall(session: &mut Session) {
@@ -48,5 +56,10 @@ fn fall(session: &mut Session) {
     for command in FALLS {
         session.step(&format!("/{command}"), &[play::chat_command(command)], SETTLE);
     }
+    run(session, &["tick freeze", "setblock ~10 ~ ~ minecraft:torch"]);
+    let summoned = synced_command(session, BROKEN_FALL, SETTLE);
+    step_ticks_in_phase(session, summoned, DROP_TICKS);
+    run(session, DROP_LOOKS);
+    run(session, &["kill @e[type=item]", "tick unfreeze"]);
     resave_chunks(session, RESAVED);
 }

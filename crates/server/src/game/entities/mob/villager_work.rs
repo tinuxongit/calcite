@@ -191,9 +191,7 @@ impl WorkerView for MobCtx<'_> {
                 Some(_) => villager.catch_up_demand(missed),
                 None => self.effects.push(Effect::CatchUpDemand(missed)),
             }
-            if villager.trading_player.is_some() {
-                self.effects.push(Effect::Reprice(None));
-            }
+            self.effects.extend(villager.reprice(None, true));
             villager.restocks_today = 0;
         }
         let Some(villager) = self.villager.as_deref() else {
@@ -211,9 +209,7 @@ impl WorkerView for MobCtx<'_> {
         let game_time = self.me.world.levels[self.me.level].game_time();
         if let Some(villager) = self.villager.as_deref_mut() {
             villager.restock(game_time);
-            if villager.trading_player.is_some() {
-                self.effects.push(Effect::Reprice(None));
-            }
+            self.effects.extend(villager.reprice(None, false));
         }
     }
 

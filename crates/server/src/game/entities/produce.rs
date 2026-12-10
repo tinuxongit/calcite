@@ -221,7 +221,7 @@ impl Game {
         }
         self.spawn_golem_if_needed(level, id, GOSSIP_GOLEM_VILLAGERS);
         if learned {
-            self.reprice_for_trader(level, id, None);
+            self.reprice_villager(level, id, None);
         }
     }
 
@@ -250,7 +250,7 @@ impl Game {
             });
             if sees && let Some(entity) = self.entities[level].get_mut(id) {
                 mob::learn_murder(entity, witnessed.murderer);
-                self.reprice_for_trader(level, id, Some(witnessed.murderer));
+                self.reprice_villager(level, id, Some(witnessed.murderer));
             }
         }
     }

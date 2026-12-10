@@ -10,8 +10,12 @@ use super::join::Session;
 use super::players::OPERATOR;
 use super::scenario::compare_scattered_scenarios;
 
+pub const GROUP: &str = "crowding";
+
 const SETTLE: Duration = Duration::from_millis(1500);
 const PUSH_TICKS: u64 = 3;
+const CRAMMING_TICKS: u64 = 40;
+const DEATH_TICKS: u64 = 25;
 const PIG: &str = r#"NoAI:1b,Silent:1b,DeathLootTable:"minecraft:empty""#;
 
 const SETUP: &[&str] = &[
@@ -21,10 +25,12 @@ const SETUP: &[&str] = &[
     "tick freeze",
     "setblock 30 -60 1 minecraft:stone",
     "setblock 30 -60 0 minecraft:ladder[facing=north]",
+    "fill 70 -60 0 72 -59 2 minecraft:stone",
+    "fill 71 -60 1 71 -59 1 minecraft:air",
 ];
 
 pub fn compare(vanilla: SocketAddr, ours: SocketAddr) -> Vec<String> {
-    compare_scattered_scenarios((vanilla, None), (ours, None), "crowding", &[(OPERATOR, crowding)])
+    compare_scattered_scenarios((vanilla, None), (ours, None), GROUP, &[(OPERATOR, crowding)])
 }
 
 fn crowding(session: &mut Session) {
@@ -38,6 +44,7 @@ fn crowding(session: &mut Session) {
     player_and_pig(session);
     player_and_boat(session);
     walking_into_boat(session);
+    crammed(session);
     run(session, "kill @e[type=item]");
     run(session, "tick unfreeze");
 }
@@ -118,4 +125,20 @@ fn walking_into_boat(session: &mut Session) {
     show(session, "@s");
     run(session, "kill @e[tag=wall]");
     run(session, "tp @s 0.5 -60 0.5 0 0");
+}
+
+fn crammed(session: &mut Session) {
+    run(session, "gamerule max_entity_cramming 3");
+    for uuid in 11..14 {
+        pig(session, "71.5 -60 1.5", "crammed", uuid);
+    }
+    let sync = pig(session, "71.5 -60 1.5", "crammed", 14);
+    step_ticks_on_sync(session, sync + 1, CRAMMING_TICKS);
+    for uuid in 11..15 {
+        run(session, &format!("data get entity 00000009-0000-0009-0000-0009{uuid:08x} Health"));
+    }
+    run(session, "execute if entity @e[tag=crammed]");
+    run(session, "gamerule max_entity_cramming 24");
+    let killed = synced_command(session, "kill @e[type=pig]", STEP);
+    step_ticks_on_sync(session, killed + 1, DEATH_TICKS);
 }

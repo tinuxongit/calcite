@@ -40,7 +40,7 @@ pub fn hurt_by(entity: &mut Entity, attacker: &Culprit, effects: &mut Vec<Effect
         return;
     };
     villager.gossips.add(attacker.uuid, MINOR_NEGATIVE, HURT_GOSSIP);
-    effects.push(Effect::Reprice(Some(attacker.uuid)));
+    effects.extend(villager.reprice(Some(attacker.uuid), false));
     if alive && attacker.player {
         effects.push(Effect::ToTrackers(play::entity_event(id, ANGRY_EVENT)));
     }

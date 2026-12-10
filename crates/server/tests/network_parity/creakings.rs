@@ -146,8 +146,26 @@ const DISTANT_HEART: &[&str] = &["setblock 60 -59 20 minecraft:creaking_heart[ax
 const STRAY_WATCH: &[&str] = &["tp @s 60.5 -60 40.5 180 0"];
 const STRAYED: &[&str] = &["execute if entity 00000007-0000-0028-0000-000300000001", "data get block 60 -59 20"];
 
+const BLASTED: &str = "summon creaking 64.5 -60 20.5 {NoAI:1b,PersistenceRequired:1b,UUID:[I;7,40,4,1],Rotation:[90f,0f],home_pos:[I;60,-59,20]}";
+const BLASTED_HEART: &[&str] = &[
+    "gamerule block_drops false",
+    "setblock 60 -59 20 minecraft:creaking_heart[axis=y,creaking_heart_state=dormant,natural=true]{creaking:[I;7,40,4,1]}",
+    "summon tnt 60.5 -59 20.5 {fuse:1s}",
+];
+const BLASTED_LOOKS: &[&str] = &[
+    "data get entity 00000007-0000-0028-0000-000400000001 Health",
+    "data get entity 00000007-0000-0028-0000-000400000001 Pos",
+    "execute if block 60 -59 20 minecraft:air",
+];
+const BLASTED_TORN: &[&str] = &["execute if entity 00000007-0000-0028-0000-000400000001", "gamerule block_drops true"];
+
 pub fn compare(vanilla: SocketAddr, ours: SocketAddr) -> Vec<String> {
-    compare_scattered_scenarios((vanilla, None), (ours, None), GROUP, &[(OPERATOR, stares), (OPERATOR, protects), (OPERATOR, broken), (OPERATOR, strays)])
+    compare_scattered_scenarios(
+        (vanilla, None),
+        (ours, None),
+        GROUP,
+        &[(OPERATOR, stares), (OPERATOR, protects), (OPERATOR, broken), (OPERATOR, strays), (OPERATOR, blasted)],
+    )
 }
 
 pub fn masked_trail(packet: &[u8]) -> Option<String> {
@@ -228,5 +246,17 @@ fn strays(session: &mut Session) {
     console::run(session, DISTANT_HEART);
     step_ticks_in_phase(session, summoned, FAR_TICKS);
     console::run(session, STRAYED);
+    console::run(session, PILLAR_CLEAR);
+}
+
+fn blasted(session: &mut Session) {
+    session.transcript.confirm_teleports = true;
+    console::run(session, PILLAR);
+    let summoned = synced_command(session, BLASTED, SETTLE);
+    console::run(session, BLASTED_HEART);
+    step_ticks_in_phase(session, summoned, BOUND_TICKS);
+    console::run(session, BLASTED_LOOKS);
+    step_ticks_in_phase(session, summoned, TEARING_TICKS);
+    console::run(session, BLASTED_TORN);
     console::run(session, PILLAR_CLEAR);
 }

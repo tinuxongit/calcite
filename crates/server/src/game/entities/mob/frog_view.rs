@@ -13,6 +13,7 @@ use super::view::MobCtx;
 use crate::game::entities::data::POSE;
 use crate::game::entities::tick::Effect;
 use crate::physics::LevelView;
+use crate::world::interaction::SOUND_SOURCE_BLOCKS;
 use calcite_data::Direction;
 
 const FROG_FOOD: &str = "minecraft:frog_food";
@@ -85,7 +86,7 @@ impl ShoreView for MobCtx<'_> {
 
     fn lay_frogspawn(&mut self, block: [i32; 3]) {
         self.effects.push(Effect::LaySpawn(block));
-        self.entity_sound("minecraft:entity.frog.lay_spawn", 1.0, PITCH);
+        self.entity_sound_in("minecraft:entity.frog.lay_spawn", SOUND_SOURCE_BLOCKS, 1.0, PITCH);
     }
 }
 

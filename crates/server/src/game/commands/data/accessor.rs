@@ -208,7 +208,7 @@ impl Game {
                     let position = entity.body.position;
                     refit(entity, &self.shared.world.levels[*level], old);
                     self.entities[*level].relocate(*id);
-                    self.reprice_for_trader(*level, *id, None);
+                    self.reprice_villager(*level, *id, None);
                     self.apply_entity_effects(*level, *id, position, effects);
                     self.settle_limb(*level, *id);
                     self.reload_frame(*level, *id, framed);

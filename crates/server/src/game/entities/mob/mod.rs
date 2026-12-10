@@ -221,7 +221,7 @@ pub use walk_value::walk_target;
 pub use villager::enter_level;
 pub use villager_work::make_bread;
 pub use villager_social::{VillagerBirth, thrown_from};
-pub use villager::{VILLAGER, VillagerData, sleeping_pos_of, type_of_biome as villager_type_of_biome};
+pub use villager::{Reprice, VILLAGER, VillagerData, sleeping_pos_of, type_of_biome as villager_type_of_biome};
 pub use villager_life::{Witnessed, learn_murder, struck_into_witch};
 pub use brain_mob::Remembered;
 pub use voice::{sound_effect, sound_id};

@@ -9,6 +9,7 @@ use super::life::bee_mut;
 use super::{FLAG_HAS_NECTAR, flag, set_flag};
 use crate::game::entities::data::NO_GRAVITY;
 use crate::game::entities::entity::Entity;
+use crate::game::entities::leash::drop_leash;
 use crate::game::entities::tick::Effect;
 
 const SEDATED_STAY_OUT_TICKS: i32 = 400;
@@ -80,7 +81,7 @@ pub fn enter_hive(entity: &mut Entity) -> Option<Effect> {
     let bee = bee_mut(entity)?;
     let (hive, flower) = bee.mind.entering_hive.take()?;
     let current = std::mem::replace(&mut bee.mind.saved_flower_pos, flower);
-    let saved = entity.save_alone();
+    let saved = save_unleashed(entity);
     if let Some(bee) = bee_mut(entity) {
         bee.mind.saved_flower_pos = current;
     }
@@ -89,6 +90,15 @@ pub fn enter_hive(entity: &mut Entity) -> Option<Effect> {
     let min_ticks = if nectar { MIN_OCCUPATION_TICKS_NECTAR } else { MIN_OCCUPATION_TICKS_NECTARLESS };
     let occupant = occupant(entity_data, 0, min_ticks);
     Some(Effect::EnterHive(Box::new(BeeEntering { hive, occupant, flower })))
+}
+
+fn save_unleashed(entity: &mut Entity) -> Option<Compound> {
+    let (leash, home) = (entity.leash, mob_mut(&mut entity.behavior).home);
+    drop_leash(entity, false, false);
+    let saved = entity.save_alone();
+    entity.leash = leash;
+    mob_mut(&mut entity.behavior).home = home;
+    saved
 }
 
 pub struct Leaving {

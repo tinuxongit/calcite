@@ -126,6 +126,12 @@ pub fn finalize_type(data: &mut SynchedData, finalized_slot: u8, data_slot: u8, 
     data.set(finalized_slot, EntityValue::Bool(true));
 }
 
+pub struct Reprice {
+    pub trader: i32,
+    pub source: Option<u128>,
+    pub offers: Option<Vec<MerchantOffer>>,
+}
+
 pub struct Villager {
     pub ageable: Ageable,
     pub food_level: i8,
@@ -169,6 +175,16 @@ impl Default for Villager {
 }
 
 impl Villager {
+    pub fn repricing(&self, source: Option<u128>, snapshot: bool) -> Option<Reprice> {
+        let trader = self.trading_player?;
+        let offers = if snapshot { self.offers.clone() } else { None };
+        Some(Reprice { trader, source, offers })
+    }
+
+    pub fn reprice(&self, source: Option<u128>, snapshot: bool) -> Option<Effect> {
+        self.repricing(source, snapshot).map(|reprice| Effect::Reprice(Box::new(reprice)))
+    }
+
     pub fn needs_restock(&self) -> bool {
         self.offers.iter().flatten().any(MerchantOffer::needs_restock)
     }
@@ -359,7 +375,7 @@ pub fn after_brain(ctx: &mut MobCtx<'_>) {
         && let Some(traded) = villager.last_traded_player.take()
     {
         villager.gossips.add(traded, TRADING, TRADE_GOSSIP);
-        ctx.effects.push(Effect::Reprice(Some(traded)));
+        ctx.effects.extend(villager.reprice(Some(traded), false));
         ctx.effects.push(Effect::ToTrackers(calcite_protocol::play::entity_event(ctx.id, HAPPY_EVENT)));
     }
     super::villager_raid::raid_check(ctx);

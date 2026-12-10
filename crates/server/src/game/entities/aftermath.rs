@@ -39,7 +39,7 @@ impl Game {
                     self.ensure_villager_offers(level, id);
                     self.think_now(level, id, |ctx| ctx.resume_behaviors());
                 }
-                Effect::Reprice(source) => self.reprice_for_trader(level, id, source),
+                Effect::Reprice(reprice) => self.reprice_for_trader(level, id, *reprice),
                 Effect::Witnessed(witnessed) => self.tell_witnesses(level, &witnessed),
                 Effect::CatchUpDemand(missed) => {
                     if let Some(villager) = self.entities[level].get_mut(id).and_then(mob::villager_of_mut) {

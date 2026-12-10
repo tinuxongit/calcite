@@ -65,6 +65,22 @@ fn throw_pearls(session: &mut Session) {
     command(session, "kill @e[type=pig]", FLIGHT);
     command(session, "kill @e[type=item]", SETTLE);
     eat_chorus_among_shulkers(session);
+    lose_a_pearl_to_death(session);
+}
+
+fn lose_a_pearl_to_death(session: &mut Session) {
+    command(session, "clear @s", SETTLE);
+    hover(session, "6.5 -55 8.5", 4, "@s");
+    command(session, "kill @s", SETTLE);
+    command(session, "execute if entity @e[type=ender_pearl]", SETTLE);
+    session.defer_teleports();
+    session.step("respawns", &[play::client_command(play::PERFORM_RESPAWN)], SETTLE);
+    session.confirm_teleport();
+    session.step("has arrived", &[], SETTLE);
+    session.transcript.confirm_teleports = true;
+    command(session, "tp @s 2.5 -60 8.5", SETTLE);
+    let stand = MovePlayer { position: Some(STAND), rotation: None, on_ground: true, horizontal_collision: false };
+    session.step("stands still again", &[play::move_player(&stand), play::client_tick_end()], SETTLE);
 }
 
 fn eat_chorus_among_shulkers(session: &mut Session) {

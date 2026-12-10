@@ -275,11 +275,16 @@ impl Game {
         Some((player.level_index(), player.open_merchant_id()?))
     }
 
-    pub(in crate::game) fn reprice_for_trader(&mut self, level: usize, id: i32, source: Option<u128>) {
-        let Some(player) = self.entities[level].get(id).and_then(mob::villager_of).and_then(|villager| villager.trading_player) else {
-            return;
-        };
-        let Some(origin) = self.entities[level].player_connection(player) else {
+    pub(in crate::game) fn reprice_villager(&mut self, level: usize, id: i32, source: Option<u128>) {
+        let reprice = self.entities[level].get(id).and_then(mob::villager_of).and_then(|villager| villager.repricing(source, false));
+        if let Some(reprice) = reprice {
+            self.reprice_for_trader(level, id, reprice);
+        }
+    }
+
+    pub(in crate::game) fn reprice_for_trader(&mut self, level: usize, id: i32, reprice: mob::Reprice) {
+        let mob::Reprice { trader, source, offers } = reprice;
+        let Some(origin) = self.entities[level].player_connection(trader) else {
             return;
         };
         let Some((uuid, hero)) = self.player(origin).map(|player| (player.profile.id, hero_modifier(player.hero_amplifier()))) else {
@@ -288,6 +293,25 @@ impl Game {
         if source.is_some_and(|source| source != uuid) {
             return;
         }
+        let Some(villager) = self.entities[level].get_mut(id).and_then(mob::villager_of_mut) else {
+            return;
+        };
+        let current = offers.map(|snapshot| villager.offers.replace(snapshot));
+        self.send_special_prices(level, id, origin, uuid, hero);
+        let Some(current) = current else {
+            return;
+        };
+        let Some(villager) = self.entities[level].get_mut(id).and_then(mob::villager_of_mut) else {
+            return;
+        };
+        villager.offers = current;
+        let reputation = villager.gossips.reputation(uuid, |_| true);
+        if let Some(offers) = villager.offers.as_mut() {
+            update_special_prices(offers, reputation, hero);
+        }
+    }
+
+    fn send_special_prices(&mut self, level: usize, id: i32, origin: ConnectionId, uuid: u128, hero: f64) {
         let generated = self.entities[level].get(id).and_then(mob::villager_of).is_some_and(|villager| villager.offers.is_none());
         if generated {
             self.ensure_villager_offers(level, id);

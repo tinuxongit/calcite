@@ -1,8 +1,10 @@
 use std::net::SocketAddr;
+use std::path::Path;
 
 use calcite_protocol::play;
 
 use super::commands::{run, suggest};
+use super::datapacks::{add_later, run_reloading};
 use super::debug_values::{step_with_sorted_values, subscription};
 use super::explorer_maps;
 use super::pair::Pair;
@@ -29,6 +31,9 @@ const STRUCTURES: &[&str] = &[
     "locate structure #",
     "locate structure",
 ];
+const RESHAPED: &str = "reshaped";
+const RESHAPED_STRUCTURES: &[&str] = &["locate structure minecraft:monument", "locate structure minecraft:village_plains", "locate structure minecraft:mineshaft"];
+const UNSEEN_STRUCTURES: &[&str] = &["locate structure minecraft:village_savanna", "execute positioned 3000 0 3000 run locate structure minecraft:monument", "execute positioned 3000 0 3000 run locate structure minecraft:village_plains", "execute positioned 3000 0 3000 run locate structure minecraft:mineshaft"];
 const BIOMES: &[&str] = &[
     "locate biome minecraft:plains",
     "locate biome #minecraft:is_overworld",
@@ -66,8 +71,21 @@ pub fn set_up(pair: &mut Pair) {
     explorer_maps::set_up(pair);
 }
 
-pub fn compare(vanilla: SocketAddr, ours: SocketAddr) -> Vec<String> {
-    compare_scenarios((vanilla, None), (ours, None), GROUP, &[(OPERATOR, locate)])
+pub fn compare(pair: &mut Pair) -> Vec<String> {
+    let (vanilla, ours) = pair.addresses();
+    let mut failures = compare_scenarios((vanilla, None), (ours, None), GROUP, &[(OPERATOR, locate)]);
+    let dirs = [pair.vanilla.dir.clone(), pair.ours.dir.clone()];
+    let servers: [&Path; 2] = [dirs[0].as_path(), dirs[1].as_path()];
+    add_later(GROUP, RESHAPED, servers);
+    failures.extend(compare_scenarios((vanilla, None), (ours, None), "reshaped tags", &[(OPERATOR, reshape)]));
+    failures
+}
+
+fn reshape(session: &mut Session) {
+    run(session, RESHAPED_STRUCTURES);
+    run_reloading(session, &["reload"]);
+    run(session, RESHAPED_STRUCTURES);
+    run(session, UNSEEN_STRUCTURES);
 }
 
 fn locate(session: &mut Session) {
