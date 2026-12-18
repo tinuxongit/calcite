@@ -122,7 +122,9 @@ impl eframe::App for Window {
             self.console.add(&chunk);
         }
         self.stats.sample(&self.link);
-        if context.input(|input| input.viewport().close_requested()) {
+        if self.link.finished() {
+            context.send_viewport_cmd(ViewportCommand::Close);
+        } else if context.input(|input| input.viewport().close_requested()) {
             context.send_viewport_cmd(ViewportCommand::CancelClose);
             self.stop(context);
         }

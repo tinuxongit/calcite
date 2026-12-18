@@ -152,6 +152,25 @@ Caused by: {cause}"));
             return ExitCode::FAILURE;
         }
     };
+    #[cfg(all(feature = "gui", target_os = "macos"))]
+    if gui::wanted(options.has(options::NOGUI)) {
+        let windows = gui::main_thread::take_over();
+        let server = std::thread::Builder::new().name(MAIN_THREAD.to_owned()).spawn(move || {
+            let code = runtime.block_on(server::run(properties, &config, &options));
+            drop(runtime);
+            gui::main_thread::server_stopped();
+            code
+        });
+        let server = match server {
+            Ok(server) => server,
+            Err(error) => {
+                log::error(&format!("Failed to start the server thread: {error}"));
+                return ExitCode::FAILURE;
+            }
+        };
+        gui::main_thread::run(&windows);
+        return server.join().unwrap_or(ExitCode::FAILURE);
+    }
     runtime.block_on(server::run(properties, &config, &options))
 }
 

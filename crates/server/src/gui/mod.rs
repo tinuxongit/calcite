@@ -5,14 +5,14 @@ mod settings;
 mod window;
 
 use std::net::{Ipv4Addr, UdpSocket};
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 
 pub use settings::GuiSettings;
 
 use crate::messages::EventSender;
 
-#[cfg(feature = "gui")]
+#[cfg(all(feature = "gui", not(target_os = "macos")))]
 const THREAD_NAME: &str = "AWT-EventQueue-0";
 const LAN_PROBE: (Ipv4Addr, u16) = (Ipv4Addr::new(192, 0, 2, 1), 9);
 const LOCAL_HOST: &str = "localhost";
@@ -37,6 +37,7 @@ pub struct Link {
     address: Mutex<Option<String>>,
     completion: Mutex<Option<Completion>>,
     repaint: Mutex<Option<Box<dyn Fn() + Send>>>,
+    finished: AtomicBool,
 }
 
 impl Link {
@@ -89,6 +90,7 @@ impl Link {
             address: Mutex::default(),
             completion: Mutex::default(),
             repaint: Mutex::default(),
+            finished: AtomicBool::default(),
         }
     }
 
@@ -108,6 +110,16 @@ impl Link {
 
     fn address(&self) -> Option<String> {
         self.address.lock().ok().and_then(|address| address.clone())
+    }
+
+    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+    fn finish(&self) {
+        self.finished.store(true, Ordering::Relaxed);
+        self.request_repaint();
+    }
+
+    fn finished(&self) -> bool {
+        self.finished.load(Ordering::Relaxed)
     }
 
     fn completion_for(&self, command: &str) -> Option<Completion> {
@@ -135,6 +147,9 @@ pub fn show(settings: &GuiSettings, events: EventSender, performance: Arc<crate:
     let link = Arc::new(Link::new(settings.stats.player_list_ticks));
     let window_link = Arc::clone(&link);
     let settings = settings.clone();
+    #[cfg(target_os = "macos")]
+    let started = main_thread::open(Arc::clone(&link), move || window::run(settings, window_link, events, performance));
+    #[cfg(not(target_os = "macos"))]
     let started = std::thread::Builder::new().name(THREAD_NAME.to_owned()).spawn(move || window::run(settings, window_link, events, performance));
     match started {
         Ok(_) => {
@@ -151,4 +166,55 @@ pub fn show(settings: &GuiSettings, events: EventSender, performance: Arc<crate:
 #[cfg(not(feature = "gui"))]
 pub fn show(_settings: &GuiSettings, _events: EventSender, _performance: Arc<crate::performance::Performance>) -> Option<Arc<Link>> {
     None
+}
+
+// AppKit only lets the main thread own windows, so on macOS main() runs the server on a thread of its own and keeps the main
+// thread here, opening the window the server asks for and closing it when the server has stopped.
+#[cfg(all(feature = "gui", target_os = "macos"))]
+pub mod main_thread {
+    use std::io;
+    use std::sync::mpsc::{self, Receiver, Sender};
+    use std::sync::{Arc, Mutex};
+
+    use super::Link;
+
+    type Window = Box<dyn FnOnce() + Send>;
+
+    static WINDOWS: Mutex<Option<Sender<Window>>> = Mutex::new(None);
+    static OPEN: Mutex<Option<Arc<Link>>> = Mutex::new(None);
+
+    pub fn take_over() -> Receiver<Window> {
+        let (sender, windows) = mpsc::channel();
+        if let Ok(mut current) = WINDOWS.lock() {
+            *current = Some(sender);
+        }
+        windows
+    }
+
+    pub fn run(windows: &Receiver<Window>) {
+        for window in windows {
+            window();
+        }
+    }
+
+    pub fn server_stopped() {
+        if let Ok(mut current) = WINDOWS.lock() {
+            current.take();
+        }
+        if let Some(link) = OPEN.lock().ok().and_then(|mut open| open.take()) {
+            link.finish();
+        }
+    }
+
+    pub(super) fn open(link: Arc<Link>, window: impl FnOnce() + Send + 'static) -> io::Result<()> {
+        let sender = WINDOWS.lock().ok().and_then(|current| current.clone());
+        let sent = sender.is_some_and(|sender| sender.send(Box::new(window)).is_ok());
+        if !sent {
+            return Err(io::Error::other("the main thread isn't waiting for a window"));
+        }
+        if let Ok(mut open) = OPEN.lock() {
+            *open = Some(link);
+        }
+        Ok(())
+    }
 }

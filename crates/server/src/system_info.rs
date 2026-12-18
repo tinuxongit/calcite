@@ -21,7 +21,7 @@ pub fn cores() -> usize {
     std::thread::available_parallelism().map_or(0, usize::from)
 }
 
-#[cfg(unix)]
+#[cfg(all(unix, not(target_os = "macos")))]
 mod platform {
     use std::fs;
 
@@ -65,6 +65,56 @@ mod platform {
             .ok()
             .and_then(|text| text.lines().find_map(|line| line.strip_prefix(name)?.split_whitespace().next()?.parse().ok()))
             .unwrap_or(0)
+    }
+}
+
+#[cfg(target_os = "macos")]
+mod platform {
+    use std::process::Command;
+    use std::sync::OnceLock;
+
+    const MACOS: &str = "macOS";
+    const PRODUCT_VERSION: [&str; 1] = ["-productVersion"];
+    const KERNEL_RELEASE: [&str; 2] = ["-n", "kern.osrelease"];
+    #[cfg(feature = "gui")]
+    const MEMORY_SIZE: [&str; 2] = ["-n", "hw.memsize"];
+    #[cfg(feature = "gui")]
+    const KILOBYTE: u64 = 1024;
+
+    // macOS has no /proc, so these ask the system tools that ship with every install. The answers that can't change while the
+    // server runs are read once.
+    fn output(program: &str, args: &[&str]) -> Option<String> {
+        let output = Command::new(program).args(args).output().ok()?;
+        let text = String::from_utf8(output.stdout).ok()?.trim().to_owned();
+        (output.status.success() && !text.is_empty()).then_some(text)
+    }
+
+    pub fn distribution() -> String {
+        static DISTRIBUTION: OnceLock<String> = OnceLock::new();
+        DISTRIBUTION
+            .get_or_init(|| output("/usr/bin/sw_vers", &PRODUCT_VERSION).map_or_else(|| MACOS.to_owned(), |version| format!("{MACOS} {version}")))
+            .clone()
+    }
+
+    pub fn kernel() -> String {
+        static KERNEL: OnceLock<String> = OnceLock::new();
+        KERNEL.get_or_init(|| output("/usr/sbin/sysctl", &KERNEL_RELEASE).unwrap_or_default()).clone()
+    }
+
+    pub fn resident_kilobytes() -> u64 {
+        let pid = std::process::id().to_string();
+        output("/bin/ps", &["-o", "rss=", "-p", &pid]).and_then(|rss| rss.parse().ok()).unwrap_or(0)
+    }
+
+    #[cfg(feature = "gui")]
+    pub fn total_kilobytes() -> u64 {
+        static TOTAL: OnceLock<u64> = OnceLock::new();
+        *TOTAL.get_or_init(|| output("/usr/sbin/sysctl", &MEMORY_SIZE).and_then(|bytes| bytes.parse::<u64>().ok()).map_or(0, |bytes| bytes / KILOBYTE))
+    }
+
+    pub fn host_name() -> String {
+        static HOST_NAME: OnceLock<String> = OnceLock::new();
+        HOST_NAME.get_or_init(|| output("/bin/hostname", &[]).unwrap_or_default()).clone()
     }
 }
 

@@ -31,7 +31,17 @@ download() {
   fi
   echo "Downloading $url"
   curl -fsSL "$url" -o "$dest.part"
-  echo "$expected  $dest.part" | "${algorithm}sum" --check --quiet
+  # macOS ships BSD checksum tools without --check --quiet, so compare the digest itself.
+  local actual
+  if [[ $(uname -s) == Darwin ]]; then
+    actual=$(shasum -a "${algorithm#sha}" "$dest.part" | cut -d' ' -f1)
+  else
+    actual=$("${algorithm}sum" "$dest.part" | cut -d' ' -f1)
+  fi
+  if [[ $actual != "$expected" ]]; then
+    echo "$dest.part: $algorithm is $actual, expected $expected" >&2
+    exit 1
+  fi
   mv "$dest.part" "$dest"
 }
 
@@ -42,10 +52,18 @@ vineflower_sha256=$(config_value vineflower_sha256)
 out="$cache/$version"
 mkdir -p "$out"
 
+# The JDK archive keeps the JDK one directory down, or in jdk/Contents/Home on macOS.
 case "$(uname -s)" in
-  MINGW* | MSYS* | CYGWIN*) jdk_os=windows; jdk_archive=zip; exe=.exe; separator=";" ;;
-  *) jdk_os=linux; jdk_archive=tar.gz; exe=""; separator=":" ;;
+  MINGW* | MSYS* | CYGWIN*) jdk_os=windows; jdk_archive=zip; exe=.exe; separator=";"; jdk_depth=1 ;;
+  Darwin) jdk_os=mac; jdk_archive=tar.gz; exe=""; separator=":"; jdk_depth=3 ;;
+  *) jdk_os=linux; jdk_archive=tar.gz; exe=""; separator=":"; jdk_depth=1 ;;
 esac
+case "$(uname -m)" in
+  arm64 | aarch64) jdk_arch=aarch64 ;;
+  *) jdk_arch=x64 ;;
+esac
+if [[ $jdk_os == linux ]]; then jdk_arch=x64; fi
+cores=$(nproc 2> /dev/null || sysctl -n hw.ncpu)
 
 native() {
   if [[ $jdk_os == windows ]]; then cygpath -w "$1"; else printf '%s
@@ -68,7 +86,7 @@ download "$server_url" "$out/server.jar" sha1 "$server_sha1"
 
 jdk="$cache/jdk-$java_major"
 if [[ ! -x "$jdk/bin/java$exe" ]]; then
-  jdk_assets=$(curl -fsSL "https://api.adoptium.net/v3/assets/latest/$java_major/hotspot?architecture=x64&image_type=jdk&os=$jdk_os&vendor=eclipse")
+  jdk_assets=$(curl -fsSL "https://api.adoptium.net/v3/assets/latest/$java_major/hotspot?architecture=$jdk_arch&image_type=jdk&os=$jdk_os&vendor=eclipse")
   jdk_url=$(jq -er '.[0].binary.package.link' <<<"$jdk_assets")
   jdk_sha256=$(jq -er '.[0].binary.package.checksum' <<<"$jdk_assets")
   download "$jdk_url" "$jdk.$jdk_archive" sha256 "$jdk_sha256"
@@ -79,7 +97,7 @@ if [[ ! -x "$jdk/bin/java$exe" ]]; then
     mv "$jdk.part"/*/ "$jdk"
     rm -rf "$jdk.part"
   else
-    tar -xzf "$jdk.$jdk_archive" -C "$jdk.part" --strip-components=1
+    tar -xzf "$jdk.$jdk_archive" -C "$jdk.part" --strip-components="$jdk_depth"
     mv "$jdk.part" "$jdk"
   fi
   rm "$jdk.$jdk_archive"
@@ -92,12 +110,14 @@ download "https://repo1.maven.org/maven2/org/vineflower/vineflower/$vineflower_v
 bundle="$out/bundle"
 if [[ ! -d "$bundle" ]]; then
   rm -rf "$bundle.part"
-  mapfile -t entries < <(unzip -Z1 "$out/server.jar" | grep -E '^META-INF/(versions|libraries)/.*[^/]$')
+  entries=()
+  while IFS= read -r entry; do entries+=("$entry"); done < <(unzip -Z1 "$out/server.jar" | grep -E '^META-INF/(versions|libraries)/.*[^/]$')
   unzip -q "$out/server.jar" "${entries[@]}" -d "$bundle.part"
   mv "$bundle.part" "$bundle"
 fi
 server_jar=$(native "$bundle/META-INF/versions/$version/server-$version.jar")
-mapfile -t libraries < <(find "$bundle/META-INF/libraries" -name '*.jar' | sort | while read -r library; do native "$library"; done)
+libraries=()
+while IFS= read -r library; do libraries+=("$(native "$library")"); done < <(find "$bundle/META-INF/libraries" -name '*.jar' | sort)
 
 if [[ ! -d "$out/generated" ]]; then
   echo "Running the vanilla data generator"
@@ -117,7 +137,7 @@ done
 if [[ ! -d "$out/src" ]]; then
   echo "Decompiling server-$version.jar"
   rm -rf "$out/src.part"
-  "$java" -Xmx6g -jar "$(native "$vineflower")" --log-level=warn --thread-count="$(nproc)" "${externals[@]}" "$server_jar" "$(native "$out/src.part")"
+  "$java" -Xmx6g -jar "$(native "$vineflower")" --log-level=warn --thread-count="$cores" "${externals[@]}" "$server_jar" "$(native "$out/src.part")"
   mv "$out/src.part" "$out/src"
 fi
 

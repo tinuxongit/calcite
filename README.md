@@ -41,6 +41,20 @@ tools/vanilla.sh
 cargo +stable-x86_64-pc-windows-gnu build --release -p calcite-server --features gui
 ```
 
+On macOS (Apple silicon or Intel), install Rust with [rustup](https://rustup.rs) and the Xcode command line tools (`xcode-select --install`). `curl`, `jq` and `unzip` already ship with macOS, and `tools/vanilla.sh` downloads a JDK for your Mac.
+
+```sh
+tools/vanilla.sh
+cargo build --release -p calcite-server --features gui
+```
+
+To host on macOS, run the binary from the folder that should hold the world. Pass `nogui` to run it in the terminal only.
+
+```sh
+mkdir -p ~/calcite && cd ~/calcite
+/path/to/calcite/target/release/calcite-server nogui
+```
+
 ## Contributing
 
 Calcite is written by one person and doesn't take pull requests. If something behaves differently from vanilla, please open an issue with the steps to reproduce it.
