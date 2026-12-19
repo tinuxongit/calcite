@@ -151,6 +151,9 @@ impl Draft {
             let mut heights = [0u16; 256];
             for kind in Heightmap::ALL {
                 let raw_k = raw_kind(kind);
+                if !raw.has_heightmap(raw_k) {
+                    continue;
+                }
                 for (column, slot) in heights.iter_mut().enumerate() {
                     *slot = (raw.first_available(raw_k, (column & 15) as i32, (column >> 4) as i32) - raw.min_y()) as u16;
                 }

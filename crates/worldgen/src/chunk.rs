@@ -539,6 +539,7 @@ pub struct ProtoChunk {
     height: i32,
     sections: Vec<Section>,
     heightmaps: [Box<[u16; COLUMNS]>; HEIGHTMAPS],
+    primed: [bool; HEIGHTMAPS],
     post_processing: Vec<Vec<u16>>,
     status: ChunkStatus,
     block_entities: BTreeMap<[i32; 3], BlockEntity>,
@@ -597,6 +598,7 @@ impl ProtoChunk {
             height,
             sections,
             heightmaps: std::array::from_fn(|_| Box::new([0; COLUMNS])),
+            primed: [false; HEIGHTMAPS],
             post_processing: vec![Vec::new(); count],
             status: ChunkStatus::Empty,
             block_entities: BTreeMap::new(),
@@ -830,13 +832,30 @@ impl ProtoChunk {
             return state;
         }
         let previous = self.sections[section].set(x, y, z, state);
+        let mut missing = [HeightmapKind::WorldSurface; HEIGHTMAPS];
+        let mut count = 0;
         for &kind in self.status.heightmaps_after() {
-            self.update_heightmap(kind, x & 15, y, z & 15, state);
+            if self.primed[kind as usize] {
+                self.update_heightmap(kind, x & 15, y, z & 15, state);
+            } else {
+                missing[count] = kind;
+                count += 1;
+            }
+        }
+        if count > 0 {
+            self.prime_heightmaps(&missing[..count]);
         }
         previous
     }
 
+    pub fn has_heightmap(&self, kind: HeightmapKind) -> bool {
+        self.primed[kind as usize]
+    }
+
     pub fn prime_heightmaps(&mut self, kinds: &[HeightmapKind]) {
+        for &kind in kinds {
+            self.primed[kind as usize] = true;
+        }
         let top_section = match self.highest_filled_section() {
             Some(section) => section,
             None => return,
@@ -882,6 +901,8 @@ impl ProtoChunk {
 
     pub fn copy_heightmap(&mut self, from: HeightmapKind, to: HeightmapKind) {
         self.heightmaps[to as usize] = self.heightmaps[from as usize].clone();
+        self.primed[from as usize] = true;
+        self.primed[to as usize] = true;
     }
 
     pub fn height_at(&self, kind: HeightmapKind, x: i32, z: i32) -> i32 {
@@ -944,6 +965,7 @@ impl ProtoChunk {
 
     pub fn set_height(&mut self, kind: HeightmapKind, x: i32, z: i32, height: i32) {
         self.heightmaps[kind as usize][column(x, z)] = (height - self.min_y) as u16;
+        self.primed[kind as usize] = true;
     }
 
     pub fn update_heightmap(&mut self, kind: HeightmapKind, x: i32, y: i32, z: i32, state: BlockState) -> bool {
