@@ -66,16 +66,19 @@ pub fn item_data_contains(stack: &ItemStack, key: &str) -> bool {
 
 impl Level {
     pub(in crate::world) fn insert_loaded(&mut self, position: (i32, i32), mut chunk: Arc<Chunk>, imposter: bool) {
-        let (tags, block_ticks, fluid_ticks) = match Arc::get_mut(&mut chunk) {
+        let (tags, planned, saved) = match Arc::get_mut(&mut chunk) {
             Some(chunk) => (
                 mem::take(&mut chunk.block_entities),
-                chunk.kept.block_ticks.take(),
-                chunk.kept.fluid_ticks.take(),
+                chunk.kept.planned_ticks.take(),
+                [chunk.kept.block_ticks.take(), chunk.kept.fluid_ticks.take()],
             ),
-            None => (Vec::new(), None, None),
+            None => (Vec::new(), None, [None, None]),
         };
         self.check_poi_consistency(position, &chunk);
-        self.add_tick_containers(position, block_ticks, fluid_ticks);
+        match planned {
+            Some(planned) => self.add_planned_ticks(position, *planned),
+            None => self.add_tick_containers(position, saved),
+        }
         let mut entities = BlockEntities::default();
         for tag in &tags {
             if let Some(entity) = load_from_chunk(&chunk, position, tag) {
@@ -88,13 +91,15 @@ impl Level {
             self.note_stale_vibration(entity);
         }
         let worldgen_heights = WorldgenHeights::saved(&chunk.kept.worldgen_heightmaps);
-        let slot = Slot::Loaded {
+        let inhabited_time = chunk.kept.inhabited_time;
+        let slot = Slot {
             chunk,
             entities,
             packet: None,
             unsaved: false,
             imposter,
             worldgen_heights,
+            inhabited_time,
         };
         self.chunks.insert(position, slot);
     }
@@ -146,14 +151,14 @@ impl Level {
 
     pub fn chunk_block_entities(&self, chunk: (i32, i32)) -> Vec<&BlockEntity> {
         match self.chunks.get(&chunk) {
-            Some(Slot::Loaded { entities, .. }) => entities.iter().collect(),
+            Some(Slot { entities, .. }) => entities.iter().collect(),
             _ => Vec::new(),
         }
     }
 
     pub fn block_entity(&self, pos: Pos) -> Option<&BlockEntity> {
         match self.chunks.get(&(pos[0] >> 4, pos[2] >> 4)) {
-            Some(Slot::Loaded { entities, .. }) => entities.get(pos),
+            Some(Slot { entities, .. }) => entities.get(pos),
             _ => None,
         }
     }
@@ -192,7 +197,7 @@ impl Level {
             return;
         }
         let (kind, state) = (entity.kind, self.block(pos));
-        if !matches!(self.chunks.get(&(pos[0] >> 4, pos[2] >> 4)), Some(Slot::Loaded { .. })) {
+        if !self.chunks.contains_key(&(pos[0] >> 4, pos[2] >> 4)) {
             return;
         }
         let entity = BlockEntity { state, ..entity };
@@ -277,7 +282,7 @@ impl Level {
     }
 
     pub(in crate::world) fn set_chunk_removed(&mut self, chunk: (i32, i32)) {
-        let Some(Slot::Loaded { entities, .. }) = self.chunks.get(&chunk) else {
+        let Some(Slot { entities, .. }) = self.chunks.get(&chunk) else {
             return;
         };
         let farewells: Vec<(Pos, Farewell)> =

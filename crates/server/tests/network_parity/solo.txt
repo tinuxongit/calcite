@@ -1,4 +1,6 @@
-frostbites
-portals
-wild-morning
+channeling
+hanging-hits
+seat-enchants
+wild-siege
+wild-summoners
 zombified-piglins

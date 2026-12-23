@@ -1,13 +1,14 @@
 use std::sync::Arc;
 
-use calcite_lighting::{ColumnLight, DataLayer, LAYER_BYTES, LightLayer};
+use calcite_lighting::{ColumnLight, DataLayer, LightLayer};
+use calcite_rows::Nibbles;
 
 use crate::world::{Level, Slot};
 
 impl Level {
     pub(super) fn sync_column_from(&mut self, pos: (i32, i32), column: &ColumnLight, light_correct: bool) -> bool {
-        let chunk = match (self.chunks.get_mut(&pos), self.protos.get_mut(&pos)) {
-            (Some(Slot::Loaded { chunk, packet, .. }), _) => {
+        let chunk = match (self.chunks.relight(&pos), self.protos.get_mut(&pos)) {
+            (Some(Slot { chunk, packet, .. }), _) => {
                 *packet = None;
                 Arc::make_mut(chunk)
             }
@@ -17,6 +18,11 @@ impl Level {
         let min_section = self.light.min_light_section;
         let count = self.light.light_section_count;
         chunk.kept.light_correct = light_correct;
+        for lights in [&mut chunk.block_light, &mut chunk.sky_light] {
+            if lights.is_empty() {
+                lights.resize(count, None);
+            }
+        }
         for index in 0..count {
             let section_y = min_section + index as i32;
             if let Some(slot) = chunk.block_light.get_mut(index) {
@@ -30,7 +36,7 @@ impl Level {
     }
 }
 
-fn store(slot: &mut Option<Arc<[u8; LAYER_BYTES]>>, layer: Option<&DataLayer>) {
+fn store(slot: &mut Option<Nibbles>, layer: Option<&DataLayer>) {
     *slot = layer.filter(|layer| !layer.is_empty()).map(DataLayer::shared);
 }
 
@@ -49,7 +55,7 @@ fn transient_emitter_leaves_no_saved_block_light() {
     level.set_block(pos, state("minecraft:air"), UPDATE_ALL);
     level.update_light();
     for (chunk_pos, section_y) in [((0, 0), -3), ((0, 1), -4)] {
-        let Some(Slot::Loaded { chunk, .. }) = level.chunks.get(&chunk_pos) else {
+        let Some(Slot { chunk, .. }) = level.chunks.get(&chunk_pos) else {
             panic!("expected a loaded test chunk");
         };
         let index = (section_y - level.light.min_light_section) as usize;

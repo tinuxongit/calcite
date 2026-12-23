@@ -116,9 +116,7 @@ impl Scenario {
             .level
             .chunks
             .values()
-            .flat_map(|slot| match slot {
-                Slot::Loaded { entities, .. } => entities.iter(),
-            })
+            .flat_map(|slot| slot.entities.iter())
             .filter(|entity| CHESTS.contains(&type_name(entity.kind)))
             .filter_map(|entity| {
                 let items: Vec<String> = entity
@@ -150,7 +148,7 @@ impl Scenario {
                 data.indices[index] = Some(coordinates.split(',').map(|value| value.parse().expect("a coordinate")).collect());
             }
         }
-        if let Some(Slot::Loaded { chunk: loaded, .. }) = self.shell.level.chunks.get_mut(&chunk) {
+        if let Some(Slot { chunk: loaded, .. }) = self.shell.level.chunks.get_mut(&chunk) {
             Arc::make_mut(loaded).kept.upgrade_data = Some(data);
         }
         self.shell.level.upgrade_chunk(chunk);
@@ -203,7 +201,7 @@ impl Scenario {
         self.out.push(format!("{label} blocks={hash}"));
         for x in -RADIUS..=RADIUS {
             for z in -RADIUS..=RADIUS {
-                let (blocks, fluids) = self.shell.level.packed_ticks((x, z));
+                let (blocks, fluids) = self.shell.level.packed_ticks((x, z)).encoded();
                 for tick in blocks.into_iter().chain(fluids) {
                     let int = |key: &str| tick.get(key).and_then(Tag::int_value).unwrap_or(0);
                     let name = tick.string("i").unwrap_or_default();

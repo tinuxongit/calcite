@@ -48,7 +48,10 @@ impl Waypoints {
     }
 
     pub fn update_waypoint(&mut self, lookout: &Lookout, waypoint: Transmitter) {
-        if !self.tracks(waypoint) || !lookout.locator_bar {
+        let Ok(rank) = self.sorted.binary_search(&waypoint) else {
+            return;
+        };
+        if !lookout.locator_bar {
             return;
         }
         let Some(source) = (lookout.source)(waypoint) else {
@@ -63,7 +66,7 @@ impl Waypoints {
             let Some(receiver) = (lookout.receiver)(player) else {
                 continue;
             };
-            let connected = self.connections.get_mut(&player).is_some_and(|row| match row.find(&waypoint) {
+            let connected = self.connections.get_mut(&player).is_some_and(|row| match row.find_near(rank, &waypoint) {
                 Ok(at) => row.refresh(lookout, player, at, &source, &receiver),
                 Err(_) => false,
             });
@@ -109,8 +112,8 @@ impl Waypoints {
         };
         if let Some(row) = self.connections.get_mut(&player) {
             let mut at = 0;
-            while at < row.0.len() {
-                let waypoint = row.0[at].0;
+            while at < row.waypoints.len() {
+                let waypoint = row.waypoints[at];
                 let kept = match (lookout.source)(waypoint) {
                     Some(source) if waypoint != Transmitter::Player(player) => row.refresh(lookout, player, at, &source, &receiver),
                     _ => true,
@@ -175,16 +178,16 @@ impl Waypoints {
     }
 
     fn connected_to_all(&self, player: ConnectionId) -> bool {
-        let connected = self.connections.get(&player).map_or(&[][..], |row| row.0.as_slice());
+        let connected = self.connections.get(&player).map_or(&[][..], |row| row.waypoints.as_slice());
         let mut at = 0;
         for &waypoint in &self.sorted {
             if waypoint == Transmitter::Player(player) {
                 continue;
             }
-            while at < connected.len() && connected[at].0 < waypoint {
+            while at < connected.len() && connected[at] < waypoint {
                 at += 1;
             }
-            if at == connected.len() || connected[at].0 != waypoint {
+            if at == connected.len() || connected[at] != waypoint {
                 return false;
             }
         }
@@ -227,38 +230,52 @@ impl Waypoints {
 }
 
 #[derive(Default)]
-struct Row(Vec<(Transmitter, Connection)>);
+struct Row {
+    waypoints: Vec<Transmitter>,
+    connections: Vec<Connection>,
+}
 
 impl Row {
     fn find(&self, waypoint: &Transmitter) -> Result<usize, usize> {
-        self.0.binary_search_by(|(other, _)| other.cmp(waypoint))
+        self.waypoints.binary_search(waypoint)
+    }
+
+    fn find_near(&self, rank: usize, waypoint: &Transmitter) -> Result<usize, usize> {
+        [rank, rank.wrapping_sub(1)].into_iter().find(|&at| self.waypoints.get(at) == Some(waypoint)).map_or_else(|| self.find(waypoint), Ok)
     }
 
     fn keys(&self) -> Vec<Transmitter> {
-        self.0.iter().map(|(waypoint, _)| *waypoint).collect()
+        self.waypoints.clone()
     }
 
     fn insert(&mut self, waypoint: Transmitter, connection: Connection) {
         match self.find(&waypoint) {
-            Ok(index) => self.0[index].1 = connection,
-            Err(index) => self.0.insert(index, (waypoint, connection)),
+            Ok(index) => self.connections[index] = connection,
+            Err(index) => {
+                self.waypoints.insert(index, waypoint);
+                self.connections.insert(index, connection);
+            }
         }
     }
 
     fn remove(&mut self, waypoint: &Transmitter) -> Option<Connection> {
         let index = self.find(waypoint).ok()?;
-        Some(self.0.remove(index).1)
+        Some(self.remove_at(index))
+    }
+
+    fn remove_at(&mut self, index: usize) -> Connection {
+        self.waypoints.remove(index);
+        self.connections.remove(index)
     }
 
     fn refresh(&mut self, lookout: &Lookout, player: ConnectionId, at: usize, source: &WaypointSource, receiver: &WaypointReceiver) -> bool {
-        let (waypoint, connection) = &mut self.0[at];
+        let (waypoint, connection) = (self.waypoints[at], &mut self.connections[at]);
         if let Ok(update) = connection.refresh(source, receiver, lookout.tuning) {
             if let Some(packet) = update {
                 (lookout.send)(player, packet);
             }
             return true;
         }
-        let waypoint = *waypoint;
         match Connection::make(source, receiver, lookout.tuning, &|| (lookout.emblem)(waypoint)) {
             Some(fresh) => {
                 (lookout.send)(player, fresh.connect(source, lookout.tuning));
@@ -266,7 +283,7 @@ impl Row {
                 true
             }
             None => {
-                self.0.remove(at);
+                self.remove_at(at);
                 (lookout.send)(player, Connection::disconnect(source, lookout.tuning));
                 false
             }
